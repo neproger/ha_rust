@@ -693,6 +693,21 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - Каталог `app/config/sections.ts` (названия/описания разделов) и дальше по страницам настроек/устройств.
 
+## 2026-12-20 — Запись 033. Перевод UI: волна 3 — Routines (список и policy)
+
+**Этап:** 3 (локализация)
+**Статус:** 5 файлов переведены, проверки зелёные
+
+**Сделано (ветка `feat/ui-i18n`):**
+- `ui/app/config/routines/page.tsx` — заголовок, поиск/фильтры, статусы, счётчики, типы триггеров, дублирование/показать ещё.
+- `ui/app/config/routines/assistant-draft-panel.tsx` — подсказки и кнопки ИИ-черновика.
+- `ui/ui/RoutineExecutionPolicyEditor.tsx` — режимы выполнения, лимиты действий, интервал.
+- `ui/ui/ConfigListSearchBar.tsx` и `ui/ui/ConfigTabs.tsx` — общие строки поиска/счётчиков и подпись вкладок.
+- Ключи одновременно в `en.ts`/`ru.ts`; `npm run lint` (старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран.
+
+**Следующий шаг:**
+- Крупные файлы Routines (`editor.tsx`, `TriggerBuilder`, `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary`) — можно параллелить агентов.
+
 ## Шаблон записи
 
 ```markdown

@@ -83,3 +83,14 @@
 - Осталось на потом: каталог `app/config/sections.ts` (названия/описания
   разделов настроек), страницы комнат/устройств, интеграции, сцены/рутины,
   ассистентская панель и т.д.
+
+### Волна 3 — Routines (коммит `2305989`)
+
+- Переведены `app/config/routines/page.tsx` (список рутин, фильтры, пустые
+  состояния, типы триггеров), `app/config/routines/assistant-draft-panel.tsx`,
+  `ui/RoutineExecutionPolicyEditor.tsx`, `ui/ConfigListSearchBar.tsx`,
+  `ui/ConfigTabs.tsx`.
+- Проверки `lint` / `tsc` / `build` проходят; `dist` пересобран.
+- Дальше по Routines: `routines/editor.tsx`, `TriggerBuilder`,
+  `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary` —
+  крупные файлы, удобный кандидат для параллельных агентов.
