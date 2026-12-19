@@ -102,3 +102,11 @@
   удаление/дублирование/скачивание, ошибки каталогов.
 - Ключи в `en.ts`/`ru.ts`; `lint`/`tsc`/`build` проходят (lint только старое
   warning про import-export cleanup), `dist` пересобран.
+
+### Волна 5 — runtime и What-if предпросмотр рутин (коммит `cfd671e`)
+
+- Переведены `ui/routine-runtime.tsx` (статусы триггеров/условий, трассировка,
+  именованные таймеры, `triggerLabel`/`triggerBadge`/`routineStatusSummary`
+  принимают `t`), `ui/RoutineWhatIfPreview.tsx`, `ui/AutomationPreviewResult.tsx`.
+- Обновлены вызовы в `TriggerBuilder.tsx`, `v2-routine-summary.tsx`,
+  `routines/editor.tsx`; ключи в `en.ts`/`ru.ts`; `lint`/`tsc`/`build` ок.

@@ -720,6 +720,21 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - `TriggerBuilder`, `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary`.
 
+## 2026-12-20 — Запись 035. Перевод UI: волна 5 — runtime и What-if предпросмотр
+
+**Этап:** 3 (локализация)
+**Статус:** 3 файла переведены, вызовы обновлены, проверки зелёные
+
+**Сделано:**
+- `ui/routine-runtime.tsx`: статусы/бейджи триггеров, `triggerLabel` (описание триггера), трассировка условий, именованные таймеры, `routineStatusSummary`; функции принимают `t`, чтобы не зависеть от хуков.
+- `ui/RoutineWhatIfPreview.tsx`: форма допущений, ошибки, результаты «Would run / Would not run», дисклеймер.
+- `ui/AutomationPreviewResult.tsx`: результаты условий, дерево трассировки, предпросмотр значений, список действий/пропусков, JSON.
+- Обновлены вызовы `triggerBadge`/`routineStatusSummary`/`triggerLabel` в `TriggerBuilder.tsx`, `v2-routine-summary.tsx`, `routines/editor.tsx`.
+- Ключи одновременно в `en.ts`/`ru.ts`; `lint` (старое warning), `tsc`, `build` — успешно; `dist` пересобран.
+
+**Следующий шаг:**
+- `TriggerBuilder`, `ConditionBuilder`, `ProgramBuilder`, `v2-routine-summary` (остальные строки), `lib/routineNarrative`, `lib/routineRuntimeText`.
+
 ## Шаблон записи
 
 ```markdown
