@@ -37,7 +37,7 @@ Pop-Location
    - для устройств с root-light `sensor_value_fields` больше не перебивает controllable-состояние;
    - live-сообщение с `action` создаёт отдельное сенсорное устройство `<ieee>-action` с именем `<friendly_name> action`, не заменяя светильник;
    - read-only sensor-exposes вне light (кроме `category: diagnostic`) создают отдельные сенсорные устройства `<ieee>-<property>` с именем `<friendly_name> <property>` и `SensorDevice::Readings` (например, `<ieee>-temperature`; UI показывает `54.6 °C`, в автоматизациях доступен путь `/temperature`). Для ESP32-C6 это температура с EP3, уже приходящая в payload z2m как `temperature`; `sensor_value_fields` менять не нужно;
-   - дочерний сенсор публикует обновление только при изменении своего поля: state-отчёты светильника повторяют то же `temperature`, и без дедупликации `report`-рутина на датчике + команда светильнику зацикливаются в шквал команд.
+   - дедупликация одинаковых показаний — в слое состояния устройств (`core/devices.rs`): для непрерывных измерений (`SensorDevice::Number`/`Readings`) повтор того же значения не создаёт мутацию/событие и не меняет состояние; event-сенсоры (`Text`/`Boolean`, например повторные нажатия кнопок) по-прежнему эмитят каждое событие. `zigbee2mqtt.rs` остаётся stateless и только декодирует payload.
 
    Примечание: homectl не обновляет имя уже существующего controllable-устройства при смене `friendly_name` в z2m; после переименования в z2m нужно обновить имя в `data/homectl/homectl.db` (таблица `devices`) или пересоздать устройство.
 
