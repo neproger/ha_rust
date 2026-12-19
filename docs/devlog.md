@@ -647,6 +647,22 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - Локальная ветка `third_party/homectl`: i18n-каркас + английский словарь для первой волны экранов.
 
+## 2026-12-20 — Запись 030. i18n-каркас homectl и первый переведённый экран
+
+**Этап:** 3 (локализация)
+**Статус:** каркас готов, пилот переведён
+
+**Сделано (ветка `feat/ui-i18n` в `third_party/homectl`, локальный коммит `1800424`):**
+- `ui/lib/i18n/en.ts` — английский словарь; `ui/lib/i18n/ru.ts` — русский с проверкой полноты ключей (`satisfies Record<keyof typeof en, string>`); `ui/lib/i18n/index.ts` — `translate`, fallback, интерполяция `{param}`, `localeOptions`.
+- `ui/hooks/i18n.ts` — `localeAtom` в localStorage (`homectl-locale`), `useI18n`, `useApplyLocale` (выставляет `html lang`).
+- `app/providers.tsx` — подключён `useApplyLocale`.
+- `app/config/settings/AppearanceSection.tsx` — переключатель языка English/Русский и перевод секции Appearance/Display as первый пилот.
+- Проверки: `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `npm test` локально не идёт из-за Node 20.19 (нет `--experimental-strip-types`, в CI Node 26); `pnpm` локально отсутствует.
+- UI `dist` пересобран; изменения UI — только в локальной ветке homectl, серверные Windows/Z2M-патчи оставлены неиндексированными.
+
+**Следующий шаг:**
+- Идти по файлам по одному: добавлять ключи в en/ru и заменять хардкод на `t(...)`; затем при необходимости параллелить агентов по 5–10 файлов.
+
 ## Шаблон записи
 
 ```markdown
