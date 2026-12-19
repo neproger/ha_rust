@@ -663,6 +663,21 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - Идти по файлам по одному: добавлять ключи в en/ru и заменять хардкод на `t(...)`; затем при необходимости параллелить агентов по 5–10 файлов.
 
+## 2026-12-20 — Запись 031. Перевод UI: первая волна файлов настроек
+
+**Этап:** 3 (локализация)
+**Статус:** 4 файла переведены, проверки зелёные
+
+**Сделано (ветка `feat/ui-i18n`, коммит `0be54fa`):**
+- `ui/app/config/settings/page.tsx` — заголовок, табы Appearance/Behavior/Assistant/About, блок About.
+- `ui/ui/settings/PreferencesSection.tsx` — общие настройки, загрузка/ошибка, подсказка advanced.
+- `ui/ui/settings/EntitySaveBar.tsx` — вся панель сохранения, конфликты, диалог Review changes.
+- `ui/app/config/settings/BehaviorSection.tsx` — запуск/переходы, валидация, подсказки.
+- Ключи добавлены одновременно в `ui/lib/i18n/en.ts` и `ru.ts`; `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран.
+
+**Следующий шаг:**
+- Следующие файлы настроек/навигации; при стабильном темпе — параллельные агенты по 5–10 файлов.
+
 ## Шаблон записи
 
 ```markdown

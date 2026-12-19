@@ -63,3 +63,11 @@
 - В `Layout` подключён `useApplyLocale`; в `AppearanceSection` добавлен переключатель языка (English/Русский, сохраняется вместе с browser appearance) и переведены строки секции Appearance как первый пилот.
 - Локальные проверки: `npm run lint` — ок (только старое warning), `npm run tsc` — ок, `npm run build` — ок. `npm test` локально не запускается: Node 20.19 не поддерживает `--experimental-strip-types` (в CI Node 26); `pnpm` локально не установлен.
 - Дальше: переводить файлы по одному, заменяя хардкод на `t(...)`; после набора — распараллелить агентов на 5–10 файлов.
+
+### Волна 1 (коммит `0be54fa`)
+
+- Переведены `app/config/settings/page.tsx` (заголовок/табы/About),
+  `ui/settings/PreferencesSection.tsx`, `ui/settings/EntitySaveBar.tsx`,
+  `app/config/settings/BehaviorSection.tsx`.
+- Ключи добавлены одновременно в `en.ts` и `ru.ts`; `npm run lint`,
+  `npm run tsc`, `npm run build` проходят. UI `dist` пересобран.
