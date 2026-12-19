@@ -849,6 +849,23 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - Решить судьбу рутины `002`.
 
+## 2026-12-20 — Запись 042. Остановка стека и очистка временных артефактов
+
+**Этап:** эксплуатация/очистка
+**Статус:** стек остановлен, временные загрузки и сборочный мусор удалены
+
+**Сделано:**
+- `stop-stack.ps1`: остановлены `z2m-rs`, `homectl-server`, `mqtt-broker`; порты 1883/8080 свободны, процессов не осталось.
+- Удалены сборочные артефакты и зависимости: `broker/target`, `third_party/homectl/target`, `third_party/homectl/ui/{node_modules,dist,package-lock.json,tsconfig.tsbuildinfo}`, `esp32/ziggurat/target`, `esp32/ziggurat/crates/ziggurat-ot/target`, `esp32/ziggurat/firmwares/esp32-c6/{build,components,sdkconfig}`, `C:\Users\ASUS\z2m-rs\target`.
+- Удалён локальный чекаут `C:\Users\ASUS\z2m-rs` (форк `PriZZZrak/z2m-rs`, качали по ходу работы; правки описаны в `docs/z2m-rs-fork-changes.md`).
+- Удалены скачанные кэши z2m и временные архивы: `data/{z2m-artifact,z2m-herdsman,z2m-state}`, `data/zigbee2mqtt/log`, `C:\Users\ASUS\AppData\Local\Temp\opencode\z2m-pack`.
+- Удалены runtime-логи (`data/*.log`, `*.prev.log`, в т.ч. старые `mosquitto*.log`) и пустой `database.db.backup`.
+- Освобождено ~43+ ГБ; репозиторий `ha_rust` без `.git` занимает ~15 МБ.
+- Сохранены рабочие данные и локальные исходники: `data/homectl/homectl.db`, `data/zigbee2mqtt/{configuration.yaml,database.db,state.json,ziggurat-network.json,external_converters}`, а также чекауты с локальными правками `third_party/homectl` (ветка `feat/ui-i18n` + server-патчи) и `esp32/ziggurat` (патчи RCP).
+
+**Следующий шаг:**
+- При необходимости удалить и оставшиеся локальные чекауты сторонних репозиториев (`third_party/homectl`, `esp32/ziggurat`, ~15 МБ); для запуска стека потребуется заново скачать зависимости и пересобрать бинарники.
+
 ## Шаблон записи
 
 ```markdown
