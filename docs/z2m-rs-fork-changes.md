@@ -33,6 +33,16 @@
 - `crates/z2m-rs/src/zigbee.rs`, `src/util/settings.schema.json` — правки
   текущей ревизии под Ziggurat/локальный запуск.
 
+## Автоименование устройств
+- `crates/z2m-rs/src/util/settings.rs` — `auto_name_device`: если у устройства
+  ещё дефолтный `friendly_name == ieee`, ставит имя из `vendor model`
+  (например, `SONOFF SNZB-01P`), при коллизии добавляет ` 2`, ` 3`, …;
+  ручные переименования не трогает.
+- `crates/z2m-rs/src/model/device.rs` — `resolve_definition` вызывает
+  автоименование после определения конвертера (fallback — `manufacturerName
+  modelId`).
+- `crates/z2m-rs/tests/model.rs` — тест автоимени и уникальности.
+
 ## Данные/конфиг (gitignored)
 - `C:\Users\ASUS\ha_rust\data\zigbee2mqtt\configuration.yaml` — `adapter: ziggurat`,
   COM3, сеть pan 6754/channel 11.
