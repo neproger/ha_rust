@@ -1,5 +1,10 @@
 # Аудит стыковки Ziggurat и zigbee2mqtt-rs
 
+> **Исторический документ.** Актуален для `chr4/zigbee2mqtt-rs` (без конвертеров
+> на ~3К устройств). Итоговый выбор точки интеграции — в
+> `docs/zigbee-integration-audit.md` (база `PriZZZrak/z2m-rs`, стык на уровне
+> адаптера zigbee-herdsman).
+
 Дата: 2026-12-19. Цель — оценить, как подружить `zigpy/ziggurat` (Zigbee-стек на хосте)
 с `chr4/zigbee2mqtt-rs` (Z2M-мост) в одном процессе, и что для этого нужно.
 

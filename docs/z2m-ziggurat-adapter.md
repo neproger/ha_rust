@@ -1,5 +1,9 @@
 # Адаптер zigbee2mqtt-rs ↔ Ziggurat
 
+> **Исторический документ (chr4-ветка).** Не даёт каталог конвертеров на ~3К
+> устройств. Актуальный аудит точки стыковки: `docs/zigbee-integration-audit.md`
+> (`PriZZZrak/z2m-rs` + адаптер на уровне `ControllerRuntimeAdapter`).
+
 Статус: проект (не реализовано).
 Связанные документы: `docs/rust server idea.md` (архитектура), `docs/ziggurat-adapter-audit.md` (аудит и сравнение протоколов), `docs/devlog.md`.
 

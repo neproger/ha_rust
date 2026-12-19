@@ -185,6 +185,80 @@ cargo run -p home-automation-rs
 **Следующий шаг:**
 - Этап 1 дизайна адаптера: трейт `Coordinator` + бэкенд ZNP; затем зависимости Ziggurat и `coordinator/ziggurat`.
 
+## 2026-12-19 — Запись 008. Аудит точки интеграции с конвертерами на ~3К устройств
+
+**Этап:** 2
+**Статус:** в работе (выбор архитектуры)
+
+**Цель:** найти точку стыковки Ziggurat и Z2M, сохранив каталог конвертеров на ~3–5 тыс. устройств и не эмулируя проприетарные координаторы.
+
+**Сделано:**
+- Установлено, что `chr4/zigbee2mqtt-rs` не содержит конвертеров (10 кластеров в Rust, без Exposes-базы) и не закрывает требование «3К устройств».
+- Найден `PriZZZrak/z2m-rs` (`3e99c85`): Rust-порт upstream zigbee2mqtt 2.14.4 + herdsman 11.3.0, upstream JS-конвертеры (4739 определений, 5190 ключей) в QuickJS (`quickjs-oxide`), без Node.js; лицензия GPL-3.0-only; из адаптеров реализован только Z-Stack.
+- Найден `zhub` с каталогом ~2142 базовых профилей + ограниченный AST-компилятор (Apache-2.0; референс и резервный Zigbee-демон на Ziggurat).
+- Аудит записан в `docs/zigbee-integration-audit.md`: сравнение 6 вариантов, рекомендуемая точка — адаптер `zigbee-herdsman` (`ControllerRuntimeAdapter`/`ControllerAdapter`) в `z2m-rs`, маппинг на Ziggurat, оценка работ, риски (GPL, зрелость, формат ZDO Value, RCP-железо).
+- Старые дизайны под `chr4` (`docs/z2m-ziggurat-adapter.md`, `docs/ziggurat-adapter-audit.md`) помечены как исторические; мастер-документ §3.1 обновлён.
+
+**Следующий шаг:**
+- P0: собрать `z2m-rs` в этом окружении и проверить работу MQTT/конвертеров без радио; затем скелет `adapter/ziggurat` (старт сети, события, ZCL).
+
+## 2026-12-19 — Запись 009. Замена chr4/zigbee2mqtt-rs на PriZZZrak/z2m-rs
+
+**Этап:** 2
+**Статус:** в работе (нет Zigbee-радио)
+
+**Цель:** убрать старый `chr4/zigbee2mqtt-rs` без конвертеров и подтянуть Rust-порт upstream Z2M с каталогом устройств.
+
+**Сделано:**
+- Удалён `~/zigbee2mqtt-rs` (chr4) и старый бинарник.
+- `PriZZZrak/z2m-rs` (`3e99c85`) склонирован в `~/z2m-rs`, собран: `cargo build --release -p z2m-rs` → `~/z2m-rs/target/release/z2m-rs` (сборка ~3 мин 19 с на устройстве).
+- Конфиг `data/zigbee2mqtt/configuration.yaml` переписан под схему upstream z2m: `mqtt.server: mqtt://127.0.0.1:1883`, `base_topic: zigbee2mqtt`, `serial.port: /dev/ttyACM0`, `adapter: zstack`, `baudrate: 115200`, `permit_join: false`, `frontend.enabled: false`.
+- Подготовлены зависимости конвертеров в `data/` (gitignored):
+  - `data/z2m-artifact/` — `manifest.json`, `index.z2idx1`, `graph.json` из Release `converter-vz2hc-26.139.0-zh-11.3.0-abi1-r2` + `dist/` из npm-пакета `zigbee-herdsman-converters@26.139.0` (37 shared-файлов совпали по sha256 с манифестом);
+  - `data/z2m-herdsman/` — npm-пакет `zigbee-herdsman@11.3.0`.
+- Smoke-запуск с брокером `home-automation-rs`:
+  - конфиг проходит валидацию, `Starting Zigbee2MQTT version 0.1.3`, `Starting zigbee-herdsman (11.3.0)`;
+  - ленивый рантайм конвертеров инициализирован: `Lazy converter runtime enabled` (0 paired devices);
+  - затем ожидаемое `Error while starting zigbee-herdsman: No such file or directory` — нет `/dev/ttyACM0` (радио отсутствует). MQTT-подключение в этом z2m-rs происходит после старта herdsman, поэтому без адаптера не проверялось.
+
+**Команды запуска z2m-rs:**
+```bash
+cd ~/ha_rust
+ZIGBEE2MQTT_DATA="$PWD/data/zigbee2mqtt" \
+Z2M_CONVERTER_LAZY=1 Z2M_CONVERTER_TRANSPORT=endpoint \
+Z2M_CONVERTER_ARTIFACT_DIR="$PWD/data/z2m-artifact" \
+Z2M_CONVERTER_HERDSMAN_DIR="$PWD/data/z2m-herdsman" \
+Z2M_CONVERTER_CACHE_DIR="$PWD/data/z2m-state/cache" \
+Z2M_CONVERTER_RUNTIME_DIR="$PWD/data/z2m-state/runtime" \
+Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
+../z2m-rs/target/release/z2m-rs
+```
+Для загрузки модулей устройств по требованию — `Z2M_CONVERTER_FETCH=https` и `Z2M_CONVERTER_ALLOW_NETWORK=1` (Release-артефакты).
+
+**Проблемы и решения:**
+- В Release нет shared-дерева конвертеров, только плоские модули; shared-файлы (37 шт.) взяты из npm-пакета `zigbee-herdsman-converters@26.139.0` и прошли проверку хешей манифеста.
+- Без `database.db` ленивый рантайм конвертеров отключался; создан пустой `data/zigbee2mqtt/database.db` (дальше его ведёт сам мост).
+- Статус проекта `z2m-rs`: GPL-3.0-only, из адаптеров только Z-Stack; для Ziggurat нужен `adapter/ziggurat` (см. `docs/zigbee-integration-audit.md`).
+
+**Следующий шаг:**
+- Адаптер Ziggurat под `ControllerRuntimeAdapter`/`ControllerAdapter` в `zigbee-apiarist` (P1–P3 из аудита); после появления RCP-радио — интервью и проверка устройств.
+
+## 2026-12-19 — Запись 010. Точка подключения Ziggurat к z2m-rs
+
+**Этап:** 2
+**Статус:** в работе (проектирование)
+
+**Цель:** зафиксировать конкретную точку врезки Ziggurat в `PriZZZrak/z2m-rs` на уровне кода и API.
+
+**Сделано:**
+- Создан `docs/z2m-rs-ziggurat-seam.md`: точные файлы/трейты (`ControllerRuntimeAdapter`, `ControllerAdapter`, `GreenPowerAdapter`, `TouchlinkAdapter`, события `ControllerAdapterEvent`), маппинг на Ziggurat (`send_aps_unicast`, `ZigbeeNotification`, `Nvram`), правки `zigbee.rs`/`settings.schema.json`/`Cargo.toml`.
+- Найдены готовые части, которые не нужно писать заново: `Frame::to_buffer`, `Header::from_buffer`, `BuffaloZdo::build_request`/`try_read_response`, `Waitress`-матчинг, `ZclPayload`.
+- Уточнено поведение Ziggurat при `Application::default()`: passthrough ZCL/ZDO, входящие ZDO-ответы и `Device_annce` (0x0013) приходят через `ReceivedApsCommand`; `Device_annce` не превращается в `Notification::DeviceJoined` — адаптер должен эмитить `ZdoResponse`, как ZNP `endDeviceAnnceInd`.
+- Проверка ответа на вопрос «подключён ли z2m к home-automation-rs»: нет, без радио z2m-rs падает на старте herdsman до MQTT; конфиг и конвертеры готовы.
+
+**Следующий шаг:**
+- Реализовать P1–P3 из `docs/z2m-rs-ziggurat-seam.md` в форке `~/z2m-rs` (`adapter/ziggurat`), затем тесты с fake/in-memory транспортом и железо.
+
 ## Шаблон записи
 
 ```markdown
