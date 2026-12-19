@@ -148,3 +148,18 @@
   `routine-runtime`, `AutomationPreviewResult`, `TriggerBuilder`,
   `v2-routine-summary`, `ValuePathPicker`.
 - После слияния `lint` / `tsc` / `build` проходят, `dist` пересобран.
+
+### Волна 8 — история, валидация и journey/policy (коммит `b7e23b9`)
+
+- `app/config/routine-history/page.tsx` + `references.tsx` + `lib/routineActivity.ts`
+  → `parts/history.ts` (`routines.history.*`); канонические английские значения
+  фильтров сохранены, отображаемые подписи переводятся.
+- `lib/routineDraft.ts` → `parts/draft.ts` (`routines.draft.*`); ошибки
+  `stringifyConfig`/`validateRoutineDraft` принимают опциональный `t` с
+  английским fallback, вызов обновлён в `routines/editor.tsx` вместе с
+  `outcome`/`summary`.
+- `lib/routineJourney.ts` + `lib/routinePolicy.ts` → `parts/journey.ts`
+  (`routines.journey.*`, `routines.policyText.*`), опциональный `t` сохраняет
+  английский вывод для тестов.
+- После слияния `lint` (старое warning) / `tsc` / `build` проходят, `dist`
+  пересобран. Routines полностью переведены; перевод UI на этом остановлен.

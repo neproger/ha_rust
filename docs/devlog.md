@@ -767,6 +767,43 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Осталось:**
 - Каталог разделов `app/config/sections.ts`, страницы устройств/интеграций/сцен и остальные разделы; `ReorderButtons` и прочие общие мелкие компоненты.
 
+## 2026-12-20 — Запись 038. Перевод UI: волна 8 — Routines завершён
+
+**Этап:** 3 (локализация)
+**Статус:** Routines полностью переведён, перевод UI приостановлен
+
+**Сделано:**
+- `app/config/routine-history/page.tsx` + `references.tsx` (`routines.history.*`, `parts/history.ts`): заголовок, фильтры, счётчики, пустые состояния, записи, трассировка условий/триггеров, кнопки; канонические английские значения фильтров не менялись.
+- `lib/routineActivity.ts` (`describeUnknownReason`, `explainEntry`, `outcome`, `summary`) получил опциональный `t` с английским fallback; вызовы обновлены в истории и `routines/editor.tsx`.
+- `lib/routineDraft.ts` (`stringifyConfig`, `validateRoutineDraft`) → `parts/draft.ts` (`routines.draft.*`), опциональный `t`; вызов в редакторе обновлён.
+- `lib/routineJourney.ts` + `lib/routinePolicy.ts` → `parts/journey.ts` (`routines.journey.*`, `routines.policyText.*`), опциональный `t` сохраняет английский вывод тестов.
+- `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран; коммит `b7e23b9` в `feat/ui-i18n`.
+- Дальнейший перевод UI (каталог разделов, устройства, интеграции, сцены) отложен по просьбе пользователя.
+
+**Следующий шаг:**
+- Поддержка температурного датчика ESP32-C6 в homectl.
+
+## 2026-12-20 — Запись 039. Температурный датчик ESP32-C6 в homectl
+
+**Этап:** 2 (Zigbee/homectl)
+**Статус:** готово, проверено на живом стеке
+
+**Цель:** вывести температуру с EP3 дисплея ESP32-C6 отдельным сенсором homectl, а не только в `raw`.
+
+**Сделано:**
+- В `server/src/integrations/mqtt/zigbee2mqtt.rs` для устройств с root-light добавлено поле `Metadata.sensor_fields`: read-only exposes вне light, кроме `category: diagnostic`.
+- При получении payload рядом со светильником создаётся отдельное сенсорное устройство `<ieee>-<property>` с именем `<friendly_name> <property>` и `SensorDevice::Readings` (для дисплея — `0x9888e0fffe6c1554-temperature`, `Дисплей ESP32-C6 temperature`, `{"readings":{"temperature":54.6}}`).
+- `sensor_ids()` включает такие дочерние сенсоры; диагностические `action`/`linkquality` по-прежнему не попадают в сенсоры (action обрабатывается отдельно).
+- Добавлен unit-тест `mixed_light_exposes_read_only_temperature_as_sensor_child` — проходит.
+- Пересобран release `homectl-server`; стек перезапущен, `smoke-test.ps1` 7/7 PASS, `/api/v1/devices` показывает 5 устройств, включая температурный сенсор с `54.6` (UI форматирует как `54.6 °C`, в автоматизациях доступен `/temperature`).
+
+**Проблемы и решения:**
+- Release-сборка не могла перезаписать `homectl-server.exe`, пока процесс запущен: сначала `stop-stack.ps1`, затем сборка и `start-stack.ps1`.
+- `cargo test --bin homectl-server` не запускает модульные тесты библиотеки; нужен `--lib` (например, `cargo test --manifest-path third_party/homectl/server/Cargo.toml --lib mixed_light_exposes_read_only_temperature_as_sensor_child`).
+
+**Следующий шаг:**
+- Проверить температурный сенсор в UI/автоматизациях; при желании переименовать отображаемое имя сенсора.
+
 ## Шаблон записи
 
 ```markdown

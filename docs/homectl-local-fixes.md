@@ -7,7 +7,7 @@
 ```powershell
 git clone https://github.com/FruitieX/homectl third_party/homectl
 git -C third_party/homectl checkout be3e052
-# применить три правки ниже, затем собрать:
+# применить правки ниже, затем собрать:
 cargo build --release --manifest-path third_party/homectl/server/Cargo.toml `
   --bin homectl-server --bin script-worker
 Push-Location third_party/homectl/ui
@@ -33,9 +33,10 @@ Pop-Location
    - в `main()` тело воркера вынесено в `run_worker()` и запускается в потоке со стеком 8 МиБ;
    - без этого `script-worker.exe` падает с stack overflow при первом же выполнении JS-скрипта.
 
-4. `server/src/integrations/mqtt/zigbee2mqtt.rs` — смешанные устройства (свет + кнопка, как ESP32C6-DISPLAY):
+4. `server/src/integrations/mqtt/zigbee2mqtt.rs` — смешанные устройства (свет + кнопка/сенсор, как ESP32C6-DISPLAY):
    - для устройств с root-light `sensor_value_fields` больше не перебивает controllable-состояние;
-   - live-сообщение с `action` создаёт отдельное сенсорное устройство `<ieee>-action` с именем `<friendly_name> action`, не заменяя светильник.
+   - live-сообщение с `action` создаёт отдельное сенсорное устройство `<ieee>-action` с именем `<friendly_name> action`, не заменяя светильник;
+   - read-only sensor-exposes вне light (кроме `category: diagnostic`) создают отдельные сенсорные устройства `<ieee>-<property>` с именем `<friendly_name> <property>` и `SensorDevice::Readings` (например, `<ieee>-temperature`; UI показывает `54.6 °C`, в автоматизациях доступен путь `/temperature`). Для ESP32-C6 это температура с EP3, уже приходящая в payload z2m как `temperature`; `sensor_value_fields` менять не нужно.
 
    Примечание: homectl не обновляет имя уже существующего controllable-устройства при смене `friendly_name` в z2m; после переименования в z2m нужно обновить имя в `data/homectl/homectl.db` (таблица `devices`) или пересоздать устройство.
 
