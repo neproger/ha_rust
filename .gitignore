@@ -1,0 +1,43 @@
+# Rust build output
+target/
+
+# Runtime data (SQLite, logs)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.log
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+!.env.deploy.example
+
+# Frontend dependencies (build output is covered by the crate's .gitignore)
+node_modules/
+.svelte-kit/
+.vite/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Upstream AI-assistant metadata and CI (not part of the monolith)
+.agents/
+.codex/
+.claude/
+.github/
+AGENTS.md
+CLAUDE.md
+
+# Local deployment artifacts
+deploy/
+backups/
+*.tar.gz
