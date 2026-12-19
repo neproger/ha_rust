@@ -117,3 +117,20 @@
   принимают `t`), `ui/RoutineWhatIfPreview.tsx`, `ui/AutomationPreviewResult.tsx`.
 - Обновлены вызовы в `TriggerBuilder.tsx`, `v2-routine-summary.tsx`,
   `routines/editor.tsx`; ключи в `en.ts`/`ru.ts`; `lint`/`tsc`/`build` ок.
+
+### Волна 6 — параллельные агенты: Trigger/Condition/Program/summary (коммит `53803b3`)
+
+- Словарь разделён на `ui/lib/i18n/parts/{trigger,condition,program,summary}.ts`;
+  `index.ts` собирает базовые `en.ts`/`ru.ts` и партиальные словари.
+- `TriggerBuilder.tsx` + `builder-fields.tsx` → `parts/trigger.ts`
+  (`routines.triggerEditor.*`, `common.duration.*`).
+- `ConditionBuilder.tsx` → `parts/condition.ts` (`routines.conditionEditor.*`).
+- `ProgramBuilder.tsx` → `parts/program.ts` (`routines.programBuilder.*`).
+- `v2-routine-summary.tsx` → `parts/summary.ts` (`routines.summary.*`).
+- Агенты работали параллельно в непересекающихся файлах; после слияния
+  `npm run lint` (старое warning), `npm run tsc`, `npm run build` — успешно,
+  `dist` пересобран.
+- Осталось в Routines: narrative-предложения из `lib/routineNarrative.ts` и
+  `lib/routineRuntimeText.ts`, `BlockCallEditor`, `RoutineScriptEditor`,
+  `RoutineScriptDeclarations`, `RoutineExecutionPolicyEditor` (готов), а также
+  каталог разделов `app/config/sections.ts`.

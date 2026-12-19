@@ -735,6 +735,24 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - `TriggerBuilder`, `ConditionBuilder`, `ProgramBuilder`, `v2-routine-summary` (остальные строки), `lib/routineNarrative`, `lib/routineRuntimeText`.
 
+## 2026-12-20 — Запись 036. Перевод UI: волна 6 — параллельные агенты по билдерам рутин
+
+**Этап:** 3 (локализация)
+**Статус:** 4 крупных файла Routines переведены параллельно, проверки зелёные
+
+**Сделано:**
+- Словарь разделён на части `ui/lib/i18n/parts/{trigger,condition,program,summary}.ts`, чтобы 4 агента могли добавлять ключи без конфликтов в общем `en.ts`/`ru.ts`; `index.ts` собирает всё.
+- Агенты перевели:
+  - `ui/ui/TriggerBuilder.tsx` + `ui/ui/builder-fields.tsx` (`parts/trigger.ts`, `routines.triggerEditor.*`, `common.duration.*`);
+  - `ui/ui/ConditionBuilder.tsx` (`parts/condition.ts`, `routines.conditionEditor.*`);
+  - `ui/ui/ProgramBuilder.tsx` (`parts/program.ts`, `routines.programBuilder.*`);
+  - `ui/ui/v2-routine-summary.tsx` (`parts/summary.ts`, `routines.summary.*`).
+- Экспортируемые функции оставлены совместимыми (опциональный `t` с английским fallback).
+- После слияния: `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран; локальный коммит в `feat/ui-i18n`.
+
+**Осталось:**
+- `lib/routineNarrative.ts`, `lib/routineRuntimeText.ts` (нарративные предложения), `BlockCallEditor`, `RoutineScriptEditor`, `RoutineScriptDeclarations`, каталог разделов `app/config/sections.ts`.
+
 ## Шаблон записи
 
 ```markdown
