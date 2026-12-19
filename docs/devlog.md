@@ -708,6 +708,18 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - Крупные файлы Routines (`editor.tsx`, `TriggerBuilder`, `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary`) — можно параллелить агентов.
 
+## 2026-12-20 — Запись 034. Перевод UI: волна 4 — редактор рутины
+
+**Этап:** 3 (локализация)
+**Статус:** `routines/editor.tsx` переведён; проверки зелёные
+
+**Сделано:**
+- `ui/app/config/routines/editor.tsx` переведён на `t(...)`: заголовок/статус, меню (скачать/дублировать/удалить), ошибки каталогов, Details, поток When/Only if/Then, Execution limits, конвертация legacy, Draft preview, Recent activity, Stored definition, Create routine.
+- Ключи одновременно в `en.ts`/`ru.ts`; `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран; локальный коммит в ветке `feat/ui-i18n`.
+
+**Следующий шаг:**
+- `TriggerBuilder`, `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary`.
+
 ## Шаблон записи
 
 ```markdown

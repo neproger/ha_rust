@@ -94,3 +94,11 @@
 - Дальше по Routines: `routines/editor.tsx`, `TriggerBuilder`,
   `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary` —
   крупные файлы, удобный кандидат для параллельных агентов.
+
+### Волна 4 — редактор рутины (коммит `3f148cb`)
+
+- Переведён `app/config/routines/editor.tsx`: заголовки/статусы, вкладки
+  потока When/Only if/Then, конвертация legacy-рутин, предпросмотр, активность,
+  удаление/дублирование/скачивание, ошибки каталогов.
+- Ключи в `en.ts`/`ru.ts`; `lint`/`tsc`/`build` проходят (lint только старое
+  warning про import-export cleanup), `dist` пересобран.
