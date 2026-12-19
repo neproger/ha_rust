@@ -40,7 +40,7 @@
 
 ### 2.5 Внешние клиенты
 
-- **Настенная панель ESP32-P4 (7"):** подключение по Wi-Fi к локальному MQTT (rumqttd) / WebSocket.
+- **Настенная панель ESP32-P4 (7"):** подключение по Wi-Fi к локальному MQTT (Mosquitto) / WebSocket.
 - **Личный смартфон / ТВ:** подключение из любой точки мира через P2P-туннель iroh.
 
 ## 3. Программная архитектура (единый монолит на Rust)
@@ -55,24 +55,33 @@
   - Исходящие кадры: `send_aps_unicast` (NWK-адрес, endpoint, `profile_id`, `cluster_id`, сырые байты ZCL/ZDO, `ApsAck`, `sleepy_destination`, `RouteDirective::StackDecides`) с подтверждением через `SendHandle::delivered()`; `send_aps_broadcast`/`send_aps_groupcast` для broadcast/групп.
   - Управление сопряжением: `permit_join` → `ZigbeeStack::permit_joins(duration, true)` + broadcast `Mgmt_Permit_Joining_req` роутерам.
   - Входящий поток: `ZigbeeNotification::ReceivedApsCommand` → `ZclPayload` контроллера (сырой ZCL, LQI/RSSI/endpoint'ы, без изменений); `DeviceJoined`/`DeviceLeft` → события адаптера; ZDO-ответы сопоставляются ожидающим `send_zdo` и возвращаются в форме, которую ждёт контроллер (кодеки — образец `zhub/src/zdo.rs`).
+  - Входящие ZDO-запросы от устройств: Ziggurat без зарегистрированных endpoint'ов работает в passthrough-режиме и отдаёт их клиенту, поэтому адаптер сам отвечает координатором на `NwkAddrReq`, `IeeeAddrReq`, `NodeDescReq`, `PowerDescReq`, `SimpleDescReq`, `ActiveEpReq`, `MatchDescReq` (через `send_aps_unicast`, для sleepy-устройств — indirect queue). Это обязательно: без ответа на `NodeDescReq` устройства уходят из сети через 5–22 с после join.
+  - Проверено на железе 2026-12-19: спаривание из UI, interview/configure, стабильное пребывание в сети Sonoff SNZB-01P, Tuya TS0041 и ESP32C6-DISPLAY; нажатия кнопок доходят до бэкенда. Дисплей без z2m-конвертера виден в топологии без телеметрии. План доведения до релиза — `docs/zigbee-release-plan.md`.
   - Исходящие команды: движок автоматизаций → MQTT → расширения `z2m-rs` → конвертер (QuickJS) → ZCL-фрейм → `Controller` → `ZigguratAdapter::send_zcl_frame_to_endpoint` → `send_aps_unicast` → Ziggurat → Spinel → RCP.
+  - **План Б:** `spinline/zhub` — готовый шлюз на Ziggurat (один Rust-бинарник: свой UI, Z2M-совместимый MQTT, Matter bridge, ~2,1К скомпилированных профилей, Apache-2.0, Linux, beta). Подключается к `rumqttd` как Zigbee-демон; не заменяет полный каталог Z2M-конвертеров, поэтому используется как резерв/временный демон. Детали — `docs/zigbee-integration-audit.md` §3.1.
 - **Инварианты стыковки:**
   - все IEEE-адреса внутри системы строго в нижнем регистре (`0xec1bbdfffeaa66db`);
   - список эндпоинтов устройства при регистрации всегда отсортирован по возрастанию: команды идут на первый эндпоинт с нужным кластером;
   - счётчики кадров NVRAM (`NwkFrameCounter`, `ApsFrameCounter`) только монотонно растут и сохраняются durable до возврата `Nvram::commit`, иначе после рестарта стек отвергает кадры.
-- **Встроенный MQTT-брокер `rumqttd` — центральная шина периферии:** запускается фоновой задачей внутри процесса. К нему подключены:
-  - `zigbee2mqtt-rs` (публикует Z2M-топики);
-  - `home-automation-rs` (читает топики и отправляет команды без переделки своего MQTT-слоя);
+- **MQTT-брокер Mosquitto — локальная шина (127.0.0.1:1883):** запускается из `scripts/start-stack.ps1` с `scripts/mosquitto.conf` (только localhost, без persistence). К нему подключены:
+  - `z2m-rs` (публикует Z2M-топики);
+  - `homectl` (читает топики и отправляет команды по стандартному Z2M-профилю);
   - панель ESP32-P4 и Wi-Fi датчики по локальному Wi-Fi;
   - внешние отладчики (например, MQTT Explorer) при разработке.
-- **Без внешних демонов:** целевое состояние — Mosquitto, Node.js, Python и Docker не используются, `rumqttd` и адаптированный `zigbee2mqtt-rs` собираются в единый бинарник. На этапе разработки `zigbee2mqtt-rs` собирается и запускается отдельным Rust-бинарником и подключается к `rumqttd` по `127.0.0.1:1883`.
+- **Прошивка ESP32-C6:** собирается в `esp32/` (`esp32/build.ps1`) из `zigpy/ziggurat` (`86662bd`, `firmwares/esp32-c6`) + ESP-IDF v6.1: OpenThread RCP со встроенным Rust-стеком Ziggurat, связь с хостом по USB-Serial-JTAG. Прошито на ESP32-C6FH4 (COM3).
+- **Внешние компоненты:** Node.js, Python и Docker в рантайме не используются; установлены только Mosquitto (брокер), `homectl` (ядро/UI) и `z2m-rs` (Zigbee-мост). Старый `home-automation-rs` со встроенным `rumqttd` удалён из рабочей копии; при необходимости пример доступен в истории git (коммит `44d94da`).
 
-### 3.2 Ядро умного дома (на базе scaraude/home-automation-rs)
+### 3.2 Ядро умного дома — homectl
 
-- **Интеграция через MQTT:** `home-automation-rs` уже содержит MQTT-клиент (`rumqttc`), но собственного брокера не имеет — он подключается к локальному `rumqttd` (`127.0.0.1:1883`) и работает со стандартными Z2M-топиками: `zigbee2mqtt/bridge/devices` (схемы Exposes), `zigbee2mqtt/<friendly_name>` (состояния), `zigbee2mqtt/<friendly_name>/set` (команды). Кастомный Rust-адаптер между `zigbee2mqtt-rs` и `home-automation-rs` не нужен.
+- **Статус:** `FruitieX/homectl` v0.9.5 (`be3e052`) выбран основным ядром и UI; работает на `http://127.0.0.1:8080/`. Исходники в `third_party/homectl` (gitignored), release-бинарники `homectl-server` + `script-worker`, UI собран в `ui/dist`, данные в `data/homectl/homectl.db`. Локальные Windows-фиксы, сборка и настройка — `docs/homectl-local-fixes.md`.
+- **Интеграция через MQTT:** стандартные Z2M-топики (`zigbee2mqtt/bridge/devices`, `zigbee2mqtt/<ieee>`, `zigbee2mqtt/<ieee>/set`), `mode: "zigbee2mqtt"`, брокер `127.0.0.1:1883`. Для кнопок обязательны `sensor_value_fields: ["/action"]`, `sensor_value_mode: "first"`, иначе `action` не декодируется.
+- **Проверено:** кнопки Sonoff/Tuya как сенсоры с `action`; v2-рутины (`report` + условие + JS `api.actions.setPower` через Boa-воркер) с записью `dispatched` в `routine-history`; сохранение устройств/истории и отсутствие повторного срабатывания retained `action` после рестарта; холодный JS-вызов проходит в 200 мс бюджета в release-сборке.
+- **Запуск и эксплуатация:** `scripts/start-stack.ps1` поднимает Mosquitto → homectl → z2m-rs, `stop-stack.ps1` останавливает в обратном порядке, `status-stack.ps1` и `smoke-test.ps1` проверяют здоровье, процессы, MQTT-порт, UI и устройства.
+- **Старый стек:** `home-automation-rs` и его встроенный брокер удалены из рабочей копии по решению от 2026-12-19 (см. запись 023 в `docs/devlog.md`); исходники остаются в истории git как пример.
+- **Модель устройств из `bridge/devices`:** при старте и изменениях бэкенд разбирает retained-список Z2M и заводит/обновляет устройства в SQLite (`Router` → router, EndDevice с expose `action` → `commander/button`, сенсоры по exposes); сообщения с `action` дополнительно определяют capability кнопки. Кнопки отдаются через `/api/devices/buttons` и показываются отдельными карточками с live-обновлением `last_seen`/батареи/LQI; переключатели — через `/api/devices/switches`.
 - **Шина событий:** типизированный `tokio::sync::broadcast`, объединяющий события от Zigbee/MQTT, таймеров и ИИ-агента.
 - **Цифровой двойник (State Store):** кэш актуальных состояний и схем Exposes в RAM + регулярный сброс снимков и истории телеметрии в SQLite.
-- **Автоматизации:** декларативные AND/OR правила из home-automation-rs + встроенный скриптовый движок Rhai (сценарии может писать и обновлять сам ИИ-агент).
+- **Автоматизации:** нативные v2-рутины homectl (триггеры `report`/`state_change`/расписание, трёхзначные условия, действия/сцены/таймеры) + ограниченный синхронный JavaScript в отдельных воркерах (Boa), без сети/ФС/БД.
 
 ### 3.3 Умный файловый архив (Lazy File Storage)
 

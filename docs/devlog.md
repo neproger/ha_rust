@@ -15,7 +15,7 @@
 |------|------------|--------|
 | 0 | Подготовка окружения: Rust, git, структура проекта | готово |
 | 1 | Ядро умного дома: `rumqttd` + `home-automation-rs`, связка через локальный MQTT | готово |
-| 2 | Zigbee: `zigbee2mqtt-rs` + `ZigguratAdapter` + ESP32-C6 RCP | в работе (z2m-rs собран и подключён к `rumqttd`; аудит и дизайн адаптера готовы; ждём RCP-радио) |
+| 2 | Zigbee: `zigbee2mqtt-rs` + `ZigguratAdapter` + ESP32-C6 RCP | в работе (MVP подтверждён на железе: спаривание, интервью, кнопки, дисплей-роутер, рестарт; идёт доводка до релиза по `docs/zigbee-release-plan.md`) |
 | 3 | Файловый архив (Lazy RAG, SQLite FTS5 + sqlite-vec) | план |
 | 4 | Голосовой контур и Android-приложение | план |
 | 5 | ИИ-агент, MCP, P2P-транспорт iroh | план |
@@ -258,6 +258,286 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 
 **Следующий шаг:**
 - Реализовать P1–P3 из `docs/z2m-rs-ziggurat-seam.md` в форке `~/z2m-rs` (`adapter/ziggurat`), затем тесты с fake/in-memory транспортом и железо.
+
+## 2026-12-19 — Запись 011. Прошивка ESP32-C6 (Ziggurat RCP) собрана и залита
+
+**Этап:** 2
+**Статус:** в работе (радио прошито, адаптера в z2m-rs ещё нет)
+
+**Цель:** подготовить всё для прошивки ESP32-C6 и залить RCP-прошивку.
+
+**Сделано:**
+- Выяснено: готового бинарника для ESP32-C6 у Ziggurat нет (Releases пусты, CI собирает только EFR32MG24). Прошивка собирается из `zigpy/ziggurat` (`86662bd`) → `firmwares/esp32-c6` (OpenThread RCP + встроенный Rust-стек `ziggurat-ot`, vendor-Spinel `0x3D5A`, пропатчен вывод в USB-Serial-JTAG).
+- Клонирован `ziggurat` в `esp32/ziggurat` (в `.gitignore`), создан `esp32/build.ps1` — PowerShell-порт `build.sh`: сборка `ziggurat-ot` под `riscv32imac-unknown-none-elf`, сборка локального компонента `openthread` из установленного ESP-IDF v6.1 с патчами, `idf.py build`, опционально `-Port` для прошивки.
+- Сборка прошла, бинарник `esp32/ziggurat/firmwares/esp32-c6/build/ziggurat_rcp.bin` (751 936 Б, 64% factory-раздела свободно).
+- Прошито на COM3: ESP32-C6FH4 (rev v0.2), USB-Serial/JTAG, MAC `98:88:e0:71:b0:b8`; bootloader, partition table и приложение записаны, хеши проверены.
+
+**Следующий шаг:**
+- Проверить Spinel-канал с хоста и подключить `ZigguratAdapter` в `z2m-rs` (P1–P3 из `docs/z2m-rs-ziggurat-seam.md`).
+
+## 2026-12-19 — Запись 012. Проверка Ziggurat на C6 и обзор форков/альтернатив
+
+**Этап:** 2
+**Статус:** в работе
+
+**Цель:** убедиться, что прошитый ESP32-C6 работает с Ziggurat на хосте, и проверить, нет ли более зрелых форков/альтернатив.
+
+**Сделано:**
+- Собран `ziggurat-server` из `esp32/ziggurat` (локально в игнорируемом клоне добавлен `#[cfg(unix)]` для `UnixListener`, иначе не собирается под Windows).
+- Запуск `ziggurat.exe --device COM3 --flow-control none --listen 127.0.0.1:9999`: Spinel-рукопожатие прошло (сервер дождался `phy.hw_eui64()` от RCP и поднял WebSocket-сервер на 127.0.0.1:9999). Сеть не создавалась, устройства не спаривались — радио и базовый Spinel проверены только до handshake.
+- Обзор: у `zigpy/ziggurat` 7 форков, все 0 звёзд и личные (yara-blue, Leo2442926161, tube0013, danielstena, zigpy-review-bot, KiwiHC16, t3hk0d3; у t3hk0d3 — спайки Zigbee border router), upstream активен (81★, коммиты 07–14.12.2026, входит в ZHA с HA 2026.7). У `PriZZZrak/z2m-rs` форков 0 (4★, GPL-3.0, активен до 18.12.2026).
+- Альтернативы: `spinline/zhub` (на Ziggurat, один Rust-бинарник: web UI, Z2M-совместимый MQTT, Matter bridge, ~2,1К профилей через AST-компилятор, Linux-релизы, beta, 5★); `Nerivec/zigbee-on-host` (TypeScript-стек на хосте, 71★, интеграция в upstream Z2M через адаптер `zoh`). Вывод: форки Ziggurat не дают преимуществ; upstream — основной, а zhub/zigbee-on-host — варианты другого класса (готовый шлюз / JS-стек), тогда как z2m-rs остаётся единственным Rust-мостом с полным каталогом JS-конвертеров (~4,7К устройств).
+
+**Следующий шаг:**
+- Подключить `ZigguratAdapter` в `z2m-rs` (P1–P3), затем спарить устройство и проверить интервью/чтение/управление.
+
+## 2026-12-19 — Запись 013. `zhub` зафиксирован как план Б
+
+**Этап:** 2
+**Статус:** в работе
+
+**Цель:** зафиксировать находку `spinline/zhub` как резервный путь и не потерять её.
+
+**Сделано:**
+- В `docs/zigbee-integration-audit.md` добавлен §3.1 «План Б: zhub как готовый Zigbee-демон»: что это (отдельный Apache-2.0 шлюз на Ziggurat, свой UI, Z2M-совместимый MQTT, Matter bridge, ~2142 скомпилированных AST-профиля, Linux, beta), чем отличается от плана A (`z2m-rs` + QuickJS-конвертеры), когда переключаться, как проверить на C6/rumqttd и риски.
+- В мастер-док §3.1 добавлена короткая отсылка к плану Б.
+- План A без изменений: следующий шаг — P1 (скелет адаптера `adapter/ziggurat` в `z2m-rs`).
+
+**Следующий шаг:**
+- Собрать/подготовить `z2m-rs` в этом окружении и приступить к P1–P3 из `docs/z2m-rs-ziggurat-seam.md`.
+
+## 2026-12-19 — Запись 014. P1–P3: адаптер Ziggurat в z2m-rs и проверка на C6
+
+**Этап:** 2
+**Статус:** в работе (адаптер стартует на железе, устройства не спаривались)
+
+**Цель:** начать план A — реализовать шов `docs/z2m-rs-ziggurat-seam.md` в локальном форке `z2m-rs`.
+
+**Где:** `C:\Users\ASUS\z2m-rs` (клон `PriZZZrak/z2m-rs` `3e99c85`, изменения пока локальные, не закоммичены; в репозитории `ha_rust` не отслеживаются).
+
+**Сделано:**
+- `crates/zigbee-apiarist/src/adapter/ziggurat/`:
+  - `nvram.rs` — `FileNvram`: JSON-файл `ziggurat-network.json`, атомарная запись (tmp → fsync → rename), сериализация/парсинг всех `Persisted`, durable `commit`/`erase`, уведомления стекà (ChannelChanged/UpdateIdChanged/PanIdChanged и т.п.);
+  - `runtime_adapter.rs` — `ZigguratRuntimeAdapter`/`ZigguratConfig`: открытие serial через `tokio-serial`, `SpinelPhy::run_link`, `phy.hw_eui64()`, `Ziggurat::new` + `FileNvram`, автосоздание сети из `NetworkOptions` (15 обязательных записей `Persisted`), `start()` → `Reset`/`Restored`/`Resumed`, `stop()`, `permit_join` (`open_network` / unicast ZDO), кэш параметров сети, `FileNvram` в `data/ziggurat-network.json`;
+  - P2/P3: `send_zcl_frame_to_endpoint/group/all`, `wait_for_zcl`/`cancel_wait` на `Waitress` с той же таблицей матчинга, что у Z-Stack; `send_zdo` (добавление ZDO TSN к payload, ожидание ответа по `(response_cluster, tsn)`, таймаут 10 с), приём `ReceivedApsCommand` → `ZclPayload`/`ZdoResponse` (срез TSN, `BuffaloZdo::try_read_response`), `DeviceJoined`/`DeviceLeave` (rejoin=true игнорируется), `sleepy`-кэш; self-ZDO `ACTIVE_ENDPOINTS_REQUEST` к координатору (nwk 0) отвечает локально пустым списком; backup/reset/install code/GP/Touchlink — явный `Err("unsupported")`.
+- Зависимости: `ziggurat-driver/phy/phy-spinel` (git rev `86662bd`), `tokio-serial 5.5`, `embedded-io-adapters 0.7`.
+- `zigbee.rs`: `serial.adapter: ziggurat` проходит проверку и создаёт `ZigguratRuntimeAdapter`; ветка Z-Stack не тронута. В `settings.schema.json` добавлен `"ziggurat"` в `serial.adapter.enum`.
+- Сборка: `cargo check -p zigbee-apiarist` и `-p z2m-rs` проходят.
+- Smoke на железе (C6, COM3, прошивка из записи 011), пример `crates/zigbee-apiarist/examples/ziggurat_smoke.rs`:
+  - первый старт: `Reset`, сеть pan 6754 / ext pan `0xdddddddddddddddd` / канал 11, IEEE координатора `0x9888e0fffe71b0b8`;
+  - повторный старт: `Restored` из `ziggurat-network.json`;
+  - `Controller::start()` из z2m-rs: `Restored`, координатор создан в `database.db` (nwk=0, endpoints=0), `permit_join(0)` и `controller.stop()` — без ошибок.
+
+**Проблемы и решения:**
+- `AdapterFuture`/`GreenPowerFuture` — приватные алиасы, в реализациях использован публичный `ControllerFuture`.
+- `frame.cluster.ID` в этой ревизии `u32` — приведение к `u16`.
+- ZDO в Ziggurat приходит/уходит с TSN в ASDU: адаптер добавляет TSN к payload запроса и срезает перед `BuffaloZdo::try_read_response`.
+- Координаторский `updateActiveEndpoints` шлёт ZDO на свой nwk 0, а Ziggurat игнорирует собственные пакеты — self-запрос обработан локально.
+
+**Следующий шаг:**
+- Спаривание реального устройства на C6 (permit_join 254), интервью, read/write по ZCL, проверить ZDO-ответы на фикстурах; затем P4 (reconnect/durable counters) и P5 (набор датчик/лампа/розетка/пульт/Tuya).
+
+## 2026-12-19 — Запись 015. Полный стек запущен: home-automation-rs + z2m-rs (Ziggurat) + C6, готово к спариванию
+
+**Этап:** 2
+**Статус:** в работе (ждём физическое устройство для спаривания)
+
+**Цель:** довести стенд до состояния, когда устройство можно спарить из дашборда `home-automation-rs`.
+
+**Сделано:**
+- Собран фронтенд `home-automation-rs` (`npm install && npm run build` → `crates/home-automation-rs/static/`), бэкенд запущен из `crates/home-automation-rs` (чтобы `static/` резолвился) на `0.0.0.0:8080`, БД `data/home_automation.db`, встроенный `rumqttd` на `127.0.0.1:1883`.
+- Собраны артефакты конвертеров в `data/` (gitignored):
+  - `data/z2m-artifact/` — `manifest.json`, `index.z2idx1`, `index.json`, `graph.json` из Release `converter-vz2hc-26.139.0-zh-11.3.0-abi1-r2` + shared `dist/` из npm `zigbee-herdsman-converters@26.139.0` (42 файла);
+  - `data/z2m-herdsman/` — `dist/` и `package.json` из npm `zigbee-herdsman@11.3.0`.
+- `z2m-rs` (debug, `C:\Users\ASUS\z2m-rs\target\debug\z2m-rs.exe`) запущен с `data/zigbee2mqtt/configuration.yaml` (`serial.adapter: ziggurat`, `port: COM3`, `baudrate: 460800`, `rtscts: false`, pan 6754, канал 11), `Z2M_CONVERTER_LAZY=1`, `TRANSPORT=endpoint`, `FETCH=https`, `ALLOW_NETWORK=1`, `Z2M_ONBOARD_NO_SERVER=1`.
+- Фиксы под Windows в локальном форке `z2m-rs`:
+  - `converter-artifact/src/{cache,lazy}.rs` — `sync_dir`/`sync_directory` на Windows no-op (нельзя fsync директорию);
+  - `converter-runtime/src/lib.rs` — пути `__root`/`__herdsmanRoot` для JS-loader нормализуются в `C:/...` без `\\?\` (иначе `\\?\C:\.../dist/...` не резолвится Windows);
+  - `converter-runtime/assets/bootstrap.js` — диагностический `__log` при ошибке загрузки `dist/index.js`.
+- Лог `z2m-rs`: `Lazy converter runtime enabled`, `zigbee-herdsman started (restored)`, координатор `type: ziggurat`, `Zigbee2MQTT started!`.
+- Проверка кнопки дашборда: `POST /api/zigbee/permit_join {"value":true,"time":180}` → `home-automation-rs` опубликовал `zigbee2mqtt/bridge/request/permit_join` → `z2m-rs` ответил `Zigbee: allowing new devices to join.` (вызван `adapter.permit_join` → `stack.open_network`).
+
+**Следующий шаг:**
+- Спарить реальное Zigbee-устройство, проверить join/interview/топики в дашборде и ZCL read/write.
+
+## 2026-12-19 — Запись 016. Устройства больше не уходят из сети; кнопки и дисплей видны в UI
+
+**Этап:** 2
+**Статус:** готово (базовое спаривание)
+
+**Цель:** найти причину автоматического Leave/redjoin и сделать спаренные устройства видимыми в дашборде.
+
+**Сделано:**
+- Трассировка Ziggurat (`RUST_LOG=ziggurat_driver::zigbee_stack::mac=trace`) показала: Туя, Sonoff и C6-дисплей сами шлют NWK Leave (`rejoin: false`) через 5–22 с после join. Перед этим они раз в 5 с шлют ZDO `NodeDescReq` (0x0002), а Sonoff ещё `MatchDescReq` (0x0006), и не получают ответа.
+- Причина: Ziggurat при пустом `Application` работает в `passthrough_zcl_zdo` и передаёт ZDO-запросы клиенту, а адаптер их игнорировал. В `z2m-rs/crates/zigbee-apiarist/src/adapter/ziggurat/runtime_adapter.rs` добавлены ответы координатора на `NodeDescReq`, `PowerDescReq`, `SimpleDescReq`, `ActiveEpReq`, `MatchDescReq`, `NwkAddrReq`, `IeeeAddrReq` (отправка через `stack.send_aps_unicast`, для sleepy — через indirect queue).
+- После фикса все три устройства (SNZB-01P, TS0041, ESP32C6-DISPLAY) остаются в сети без уходов (проверено >3 мин).
+- `home-automation-rs`: разбор retained `zigbee2mqtt/bridge/devices` (создание/обновление записей в SQLite: Router → `router`, EndDevice с expose `action` → `commander/switch`, сенсоры по exposes); сообщение с `action` теперь тоже определяет capability. В `/api/network/topology` и `/api/devices/switches` появились все 4 устройства (координатор, дисплей, две кнопки).
+- Перезапущены `z2m-rs` (PID 2792) и `home-automation-rs` (PID 23384); MQTT после рестарта бэкенда переподключился.
+
+**Проблемы и решения:**
+- Кнопки отображались как Commander/Switch (временное решение) — после нажатий в UI z2m логировал `No converter available for 'state'`. Исправлено: добавлен `CommanderType::Button`, кнопки определяются по expose `action`, `/api/devices/buttons` отдаёт кнопки отдельно, `/api/devices/switches` — только реальные переключатели; во фронтенде добавлена `ButtonCard.svelte` (без toggle, с live-обновлением `last_seen`/батареи через `device_state`), action логируется в бэкенде (`Received button action`).
+- Дисплей не поддержан конвертером z2m (`ESP32C6-DISPLAY`), поэтому его данные не публикуются, но запись устройства и нода в топологии есть.
+- `cargo test -p zigbee-apiarist --lib` на Windows не собирается из-за unix-only `SerialPort::pair` в чужих тестах; добавленный юнит-тест ZDO-ответов компилируется в составе бинарника, но не запускался.
+
+**Следующий шаг:**
+- Поддержка button/action в `home-automation-rs` (события нажатий, автоматизации) и внешний конвертер для ESP32C6-DISPLAY при необходимости.
+
+## 2026-12-19 — Запись 017. Zigbee-срез подтверждён на железе; план до релиза
+
+**Этап:** 2
+**Статус:** MVP готов, идёт доводка до релиза
+
+**Цель:** зафиксировать работоспособность стека и определить путь до релизного состояния.
+
+**Сделано:**
+- Успешно спарены и стабильно работают в одной сети: Sonoff SNZB-01P, Tuya TS0041, ESP32C6-DISPLAY (Router). Устройства не уходят из сети после фикса ZDO-ответов адаптера.
+- Нажатия кнопок доходят до z2m и `home-automation-rs`, обновляют `last_seen`/батарею/LQI в UI.
+- Кнопки вынесены в отдельный тип `button`: `/api/devices/buttons`, карточки в Commander без переключателя; z2m больше не получает бессмысленный `state` от UI.
+- Создан `docs/zigbee-release-plan.md`: критерии релиза и этапы R0–R5 (эксплуатация/скрипты, кнопки и события действий, дисплей, топология/персистентность, тесты/гигиена).
+- Мастер-документ `docs/rust server idea.md` обновлён: зафиксированы ZDO-ответчик адаптера, модель устройств из `bridge/devices`, проверенные устройства и ссылка на план релиза.
+
+**Проблемы и решения:**
+- `bridge/devices` — retained-топик; бэкенд теперь обрабатывает его при старте и при изменениях, поэтому дисплей и кнопки появляются в UI даже без собственных MQTT-сообщений.
+- Рестарт `home-automation-rs` роняет встроенный `rumqttd`; `z2m-rs` переподключается сам, но с задержкой (backoff). Нужно учесть в скриптах запуска/рестарта (сначала backend, потом z2m-rs).
+- Удаление старых прошитых/непрошитых артефактов и Windows-тесты `z2m-rs` остаются в R5.
+
+**Следующий шаг:**
+- R1: скрипты запуска/остановки/статуса стека, проверка рестарта без переспаривания; затем R2 (последнее действие кнопки + WebSocket).
+
+## 2026-12-19 — Запись 018. R1: скрипты запуска и рестарт стека без переспаривания
+
+**Этап:** 2
+**Статус:** R1 частично готов; найден и исправлен баг рестарта z2m-rs
+
+**Цель:** научиться поднимать/останавливать стек одной командой и проверить рестарт без потери спаренных устройств.
+
+**Сделано:**
+- Добавлены `scripts/start-stack.ps1`, `scripts/stop-stack.ps1`, `scripts/status-stack.ps1`:
+  backend поднимается первым и ждётся `/health`, затем z2m-rs; логи предыдущего запуска ротируются в `*.prev.log`; env-переменные z2m выставляются в скрипте (`RUST_LOG=ziggurat_driver=info`).
+- Полный тест `stop-stack.ps1` → `start-stack.ps1`: `home-automation-rs` PID 9148, `z2m-rs` PID 9300, `/health` 200, в SQLite 4 устройства (координатор, дисплей, две кнопки). После рестарта z2m: `zigbee-herdsman started (restored)`, `Prepared 2 converter runtime definition(s)`, `Currently 3 devices are joined`, кнопки распознаны как SNZB-01P и TS0041 — переспаривание не требуется.
+- Найден и исправлен баг холодного/тёплого рестарта z2m-rs (проявлялся, только когда устройства уже в БД):
+  - `converter/dispatcher.rs`: `prepare_external()` пропускал внешние конвертеры только если пусты и `external_paths`, и `external_roots`, и `external_path`; но `external_roots` всегда содержит `data/zigbee2mqtt/external_converters`, из-за чего JS-загрузчик пытался прочитать пустой путь (`read : path is outside the converter sandbox`) и `rebuild_registry` падал → все устройства оставались `Not supported`. Теперь проверяются только фактические внешние модули (`external_paths`/`external_path`).
+  - `converter-runtime/assets/bootstrap.js`: при отсутствии `spec.file` для неизвестной модели пытался прочитать каталог (`dist/devices` → access denied); теперь сразу бросает `definition not found`.
+  - После фикса при рестарте кнопки получают свои определения, дисплей корректно `Not supported`.
+- В `scripts/*` health/API проверки используют `127.0.0.1` (в PowerShell `localhost` уходит в IPv6 `::1`, backend слушает IPv4 `0.0.0.0`).
+
+**Проблемы и решения:**
+- `POST /api/network/refresh` публикует networkmap-запрос, но z2m падает на `Failed to execute LQI for 'Coordinator'`: адаптер не отвечает на self-ZDO `Mgmt_Lqi_Req`/`Mgmt_Rtg_Req` (Ziggurat игнорирует looped-back кадры). Нужно синтезировать ответ из таблицы соседей Ziggurat либо не запрашивать LQI координатора — вынесено в R4.
+- Рестарт только backend по-прежнему перезапускает встроенный брокер и z2m переподключается с backoff; в R1 остаётся уменьшить это окно.
+
+**Следующий шаг:**
+- R4: networkmap/LQI координатора и топология; R2: последнее действие кнопки.
+
+## 2026-12-19 — Запись 019. R4: networkmap/LQI координатора и рёбра топологии
+
+**Этап:** 2
+**Статус:** R4 в работе (топология строится)
+
+**Цель:** починить сетевую карту в существующем UI (`/api/network/refresh`) без параллельного API.
+
+**Сделано:**
+- В адаптере Ziggurat (`runtime_adapter.rs`) self-ZDO запросы к координатору теперь отвечают на:
+  - `LQI_TABLE_REQUEST` (0x0031) — таблица соседей из `stack.state.core.nib.neighbors` (eui64, nwk, deviceType, rxOnWhenIdle, relationship, depth, lqi);
+  - `ROUTING_TABLE_REQUEST` (0x0032) — из `nib.routing`.
+  Раньше оба возвращали `not supported`, из-за чего network scan падал на `Failed to execute LQI for 'Coordinator'`.
+- Проверено: `POST /api/network/refresh` → `Network scan finished`; `LQI succeeded` и `Routing table succeeded` для дисплея и координатора; backend обработал retained networkmap, оба кнопки получили `parent_device_id` координатора, в `/api/network/topology` 2 ребра. После рестарта z2m-rs топология сохраняется в SQLite backend.
+- Отладочный `log_namespaced_levels` из `configuration.yaml` убран обратно.
+
+**Проблемы и решения:**
+- Дисплей-роутер в networkmap без parent (`parent_device_id: null`): его LQI-ответ не даёт связи с координатором. Для current UI это не блокирует отображение, вынесено в R4.
+- Осталось в R4: backup/restore NVRAM/БД, удаление/переименование/цвет устройств.
+
+**Следующий шаг:**
+- R2: последнее действие кнопки (single/double/hold) в API/UI и событие для автоматизаций; либо R5: тесты.
+
+## 2026-12-19 — Запись 020. R2: последнее действие кнопки в существующем UI и событиях
+
+**Этап:** 2
+**Статус:** R2 почти готов (нужна проверка физическим нажатием)
+
+**Сделано (в существующем `home-automation-rs`, без параллельного HA):**
+- SQLite: таблица `button_actions (device_id PK, action, timestamp)` в `db/schema.rs`; методы `record_button_action`/`get_button_action` в `db/queries/button.rs`.
+- `handle_device_message` записывает `action` и публикует новое событие шины `SystemEvent::ButtonAction` (`button_action`), WSS его транслирует клиентам.
+- `/api/devices/buttons` теперь возвращает `last_action` и `last_action_at`.
+- Фронтенд: `ButtonDevice` + `fetchButtons` парсят новые поля; `buttonActionsMemory` обновляется из `button_action`; `ButtonCard.svelte` показывает `Last action: <action> <time ago>` и обновляется без перезагрузки.
+- Бэкенд и фронтенд пересобраны, стек перезапущен: backend PID 17728, z2m-rs PID 10296, health OK, топология (2 ребра) сохранилась.
+
+**Проблемы и решения:**
+- Проверка через тестовый MQTT-publish из Python не удалась (брокер закрывает соединение с самописным клиентом) — проверяем физическим нажатием кнопки.
+- Триггер автоматизации по `action` пока не добавлен (существующие автоматизации опираются на sensor/switch); при необходимости — отдельный шаг.
+
+**Следующий шаг:**
+- Проверить нажатие кнопки → `Last action` в UI; затем R5 (тесты, патчи форка) и оставшиеся пункты R4.
+
+## 2026-12-19 — Запись 021. R5: тесты, Windows-сборка тестов z2m-rs, smoke и фиксация форка
+
+**Этап:** 2
+**Статус:** R5 в работе
+
+**Сделано:**
+- `cargo test -p home-automation-rs`: 153 passed (добавлен тест `button_actions`).
+- В `z2m-rs` модули тестов, использующие unix-only `serial2_tokio::SerialPort::pair` (`adapter/transport.rs`, `z_stack/adapter/{manager,z_stack_adapter}.rs`, `z_stack/znp/znp.rs`), помечены `#[cfg(all(test, unix))]`; после этого `cargo test -p zigbee-apiarist --lib adapter::ziggurat` собирается и проходит на Windows — тест ZDO-ответов `answers_coordinator_descriptor_requests` ok.
+- Добавлен `scripts/smoke-test.ps1`: health, процессы, 4 устройства, координатор, `/api/devices/buttons` и `/api/devices/switches`, восстановление сети z2m. Прогон: 8/8 PASS.
+- Создан `docs/z2m-rs-fork-changes.md` — перечень локальных изменений форка `z2m-rs` (адаптер Ziggurat, Windows-фиксы, lazy-конвертеры, тесты).
+
+**Проблемы и решения:**
+- Внешний Python-клиент MQTT не подходит для проверки (брокер рвёт соединение с самописным CONNECT); для smoke используются HTTP API и логи.
+- Остаётся в R5: границы безопасности (backend 0.0.0.0:8080 и MQTT 127.0.0.1:1883 без auth), при необходимости — upstream-патч/лицензии.
+
+**Следующий шаг:**
+- R4: backup/restore NVRAM и SQLite, удаление/переименование/цвет; затем R3 (дисплей) и опционально R2 (автоматизации по action).
+
+## 2026-12-19 — Запись 022. Оценка FruitieX/homectl поверх MQTT-моста z2m-rs
+
+**Этап:** 3 (выбор ядра умного дома)
+**Статус:** homectl проверен на живом стеке; `home-automation-rs` заморожен как fallback/брокер
+
+**Цель:** проверить, подходит ли `homectl` (Rust, Zigbee2MQTT-профиль, встроенный JS) как замена тонкому UI/автоматизациям `home-automation-rs`, не ломая рабочий Zigbee-срез.
+
+**Сделано:**
+- `FruitieX/homectl` (`be3e052`, v0.9.5) склонирован в `third_party/homectl` (каталог в `.gitignore`). Собраны `homectl-server`, `script-worker` и UI (`npm run build` в `third_party/homectl/ui`; предупреждение Node 20 против `>=22.12` сборке не помешало).
+- Windows-фиксы (локально в `third_party/homectl`, см. `docs/homectl-local-fixes.md`):
+  - `server/src/main.rs`: SIGTERM-обработчик `tokio::signal::unix` обёрнут в `#[cfg(unix)]`;
+  - `server/src/main.rs`: запуск сервера вынесен в поток со стеком 8 МиБ (Boa-парсер рекурсивный, на Windows главный поток 1 МиБ — stack overflow при загрузке v2-рутины);
+  - `server/src/bin/script-worker.rs`: воркер тоже запускается в потоке со стеком 8 МиБ (иначе stack overflow при первом же JS-вызове).
+- homectl запущен из `data/homectl` на порту `45289` с `DATABASE_URL=sqlite://C:/Users/ASUS/ha_rust/data/homectl/homectl.db?mode=rwc`, `HOMECTL_UI_DIST_DIR=third_party/homectl/ui/dist`; `/health/ready` — 200, UI отдаётся.
+- MQTT-интеграция создана через API:
+  `plugin: "mqtt"`, `mode: "zigbee2mqtt"`, `host: "127.0.0.1"`, `port: 1883`, `zigbee2mqtt_base_topic: "zigbee2mqtt"`, **`sensor_value_fields: ["/action"]`, `sensor_value_mode: "first"`**.
+  Без `sensor_value_fields` события `action` от кнопок молча отбрасываются (`decode` требует `state` ON/OFF или явное sensor-поле) — это обязательный шаг настройки.
+- Проверено: `bridge/devices` кэшируется (2 кнопки; координатор и дисплей без Z2M-определения отфильтрованы), после рестарта устройства и кэш поднимаются из SQLite, `bridge_devices: "live"`. MQTT-сообщения `zigbee2mqtt/<ieee>` с `action: "single"/"double"` дают устройства `Sensor {value: "single"/"double"}` в `/api/v1/devices`.
+- Проверена v2-рутина: trigger `report` по `field: "/action"` + условие `/value eq "single"` + JS-шаг `run_script` с `api.actions.setPower` на тестовое dummy-устройство. После `single` в `/api/v1/config/routine-history` появляется `v2_run` с `dispatched` шагом `a1/0`, dummy-лампа переключается в `power: true`. Retained `action` при рестарте не проигрывается (история рутин не растёт).
+- `home-automation-rs` не менялся и продолжает работать на `8080` (брокер `127.0.0.1:1883`, z2m-rs, 4 устройства, топология 2 ребра).
+
+**Проблемы и решения:**
+- В debug-сборке первый JS-вызов может не уложиться в 200 мс бюджета воркера (холодный старт Boa/процесса) — воркер убивается и заменяется. Собрана release-сборка (`cargo build --release --bin homectl-server --bin script-worker`, 7m35s); на ней холодный JS-вызов в той же рутине сразу прошёл в бюджет и вернул `dispatched`. homectl сейчас запущен из `target/release`.
+- Брокер всё ещё встроен в замороженный `home-automation-rs`; для вывода homectl в основной UI нужно вынести `rumqttd` в отдельный процесс/сервис.
+- Физическое нажатие кнопки проверено ранее на старом бэкенде; в homectl пока проверен эквивалентный MQTT-publish. Нужна финальная проверка физическим нажатием.
+- Тестовые артефакты оценки (рутина `button_single_test`, dummy-интеграция `Test Lamp`) после проверки удалены; в homectl остались только MQTT-интеграция и две кнопки.
+
+**Следующий шаг:**
+- Решить, делаем ли homectl основным UI/автоматизацией; при да — вынести брокер, закрепить локальные Windows-фиксы (патч/форк), перенести рабочие сценарии и проверить физическими нажатиями.
+
+## 2026-12-19 — Запись 023. homectl — основное ядро; удалён home-automation-rs, брокер вынесен в Mosquitto
+
+**Этап:** 3 (завершение выбора ядра и чистка)
+**Статус:** готово; стек `Mosquitto → homectl → z2m-rs` работает
+
+**Цель:** убрать старый `home-automation-rs` вместе со встроенным `rumqttd`, перевести homectl на стандартный брокер и чистый порт `8080`, почистить проект и документацию.
+
+**Сделано:**
+- Установлен **Mosquitto 2.1.4** (`winget install --id EclipseFoundation.Mosquitto -e`). Windows-служба Mosquitto слушает только `[::1]:1883`, поэтому `scripts/start-stack.ps1` поднимает отдельный локальный процесс с `scripts/mosquitto.conf` на `127.0.0.1:1883` (`listener 1883 127.0.0.1`, `allow_anonymous true`, `persistence false`, лог в stdout); служба и локальный процесс не конфликтуют. `stop-stack.ps1` останавливает только IPv4-процесс брокера.
+- Скрипты переписаны под новый стек: `start-stack.ps1` запускает `Mosquitto → homectl (release, PORT=8080) → z2m-rs`; `stop-stack.ps1` останавливает в обратном порядке; `status-stack.ps1` показывает MQTT-порт, процессы, `/health/ready`, устройства homectl и восстановление сети z2m; `smoke-test.ps1` — 7 проверок (homectl ready, процессы homectl/z2m, MQTT 1883, UI, 2 кнопки, z2m Restored) — 7/7 PASS.
+- Проверен полный `stop-stack.ps1 → start-stack.ps1`: homectl поднял кэш `bridge/devices` и устройства, z2m `zigbee-herdsman started (restored)`, `bridge_devices: "live"`, обе кнопки на месте. Синтетический `action: "double"` через MQTT обновил устройство в homectl.
+  - Заметка: в Windows PowerShell `mosquitto_pub -m '{"action":"double"}'` срезает двойные кавычки и шлёт невалидный JSON; использовать `-l` со stdin или Python-клиент.
+- Удалены из рабочей копии: `crates/home-automation-rs`, корневые `Cargo.toml`/`Cargo.lock`, `target/`, старые `data/home_automation.db` и логи backend. Исходники старого стека остаются в истории git (`44d94da`).
+- Обновлены `docs/rust server idea.md` (ядро homectl, Mosquitto, без home-automation-rs), `docs/homectl-local-fixes.md` (установка с нуля, сборка release, брокер, порт 8080), `docs/zigbee-release-plan.md` (новый стек и оставшиеся пункты R2–R5), `.gitignore`.
+
+**Проблемы и решения:**
+- Служба Mosquitto после winget заняла только IPv6-loopback `[::1]:1883`; homectl и z2m-rs с `127.0.0.1` получали отказ. Решено локальным процессом на IPv4 `127.0.0.1:1883`; останавливать службу без прав администратора не требуется.
+- `stop-stack.ps1` сначала падал на уже завершившемся `script-worker` и на службе mosquitto — теперь процесс ищется заново, ошибки остановки не прерывают скрипт, служба не трогается.
+
+**Следующий шаг:**
+- R3: поддержка ESP32-C6 display (кластеры/атрибуты, внешний конвертер z2m, отображение в homectl).
 
 ## Шаблон записи
 

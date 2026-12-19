@@ -41,3 +41,9 @@ CLAUDE.md
 deploy/
 backups/
 *.tar.gz
+
+# Third-party ESP32-C6 firmware source (cloned by esp32/README.md)
+esp32/ziggurat/
+
+# Local third-party checkouts (homectl)
+third_party/
