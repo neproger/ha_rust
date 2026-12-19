@@ -64,14 +64,14 @@
 - Новый ключ заводим, только если строка действительно отличается по смыслу/контексту; перед добавлением ищем существующий английский текст в `en.ts`. Динамические части — через `{param}`-подстановки; русский и английский варианты добавляются в одном изменении.
 - Пока перевод не начинаем; сначала фиксируем правила и готовим upstream-совместимые патчи.
 
-### Статус i18n (ветка `feat/ui-i18n`, локальный коммит `1800424`)
+### Статус i18n (ветка `feat/ui-i18n`, локальный коммит `dd4d9ee1`)
 
 - Создан каркас: `ui/lib/i18n/{en,ru,index}.ts` (`t(key, params)`, fallback на английский, проверка locale), `ui/hooks/i18n.ts` (`useI18n`, `localeAtom` в localStorage, `useApplyLocale` ставит `html lang`).
 - В `Layout` подключён `useApplyLocale`; в `AppearanceSection` добавлен переключатель языка (English/Русский, сохраняется вместе с browser appearance) и переведены строки секции Appearance как первый пилот.
 - Локальные проверки: `npm run lint` — ок (только старое warning), `npm run tsc` — ок, `npm run build` — ок. `npm test` локально не запускается: Node 20.19 не поддерживает `--experimental-strip-types` (в CI Node 26); `pnpm` локально не установлен.
 - Дальше: переводить файлы по одному, заменяя хардкод на `t(...)`; после набора — распараллелить агентов на 5–10 файлов.
 
-### Волна 1 (коммит `0be54fa`)
+### Волна 1 (коммит `4547baf2`)
 
 - Переведены `app/config/settings/page.tsx` (заголовок/табы/About),
   `ui/settings/PreferencesSection.tsx`, `ui/settings/EntitySaveBar.tsx`,
@@ -79,7 +79,7 @@
 - Ключи добавлены одновременно в `en.ts` и `ru.ts`; `npm run lint`,
   `npm run tsc`, `npm run build` проходят. UI `dist` пересобран.
 
-### Волна 2 (коммит `89020b5`)
+### Волна 2 (коммит `edd16498`)
 
 - Переведены `app/config/settings/AssistantSection.tsx`, `ui/Navbar.tsx`,
   `ui/AppNavigation.tsx`, `ui/BottomNavigation.tsx` (навигация, статусы,
@@ -91,7 +91,7 @@
   разделов настроек), страницы комнат/устройств, интеграции, сцены/рутины,
   ассистентская панель и т.д.
 
-### Волна 3 — Routines (коммит `2305989`)
+### Волна 3 — Routines (коммит `1560a73d`)
 
 - Переведены `app/config/routines/page.tsx` (список рутин, фильтры, пустые
   состояния, типы триггеров), `app/config/routines/assistant-draft-panel.tsx`,
@@ -102,7 +102,7 @@
   `ConditionBuilder`, `ProgramBuilder`, `routine-runtime`, `v2-routine-summary` —
   крупные файлы, удобный кандидат для параллельных агентов.
 
-### Волна 4 — редактор рутины (коммит `3f148cb`)
+### Волна 4 — редактор рутины (коммит `1dbc0c38`)
 
 - Переведён `app/config/routines/editor.tsx`: заголовки/статусы, вкладки
   потока When/Only if/Then, конвертация legacy-рутин, предпросмотр, активность,
@@ -110,7 +110,7 @@
 - Ключи в `en.ts`/`ru.ts`; `lint`/`tsc`/`build` проходят (lint только старое
   warning про import-export cleanup), `dist` пересобран.
 
-### Волна 5 — runtime и What-if предпросмотр рутин (коммит `cfd671e`)
+### Волна 5 — runtime и What-if предпросмотр рутин (коммит `260e7c69`)
 
 - Переведены `ui/routine-runtime.tsx` (статусы триггеров/условий, трассировка,
   именованные таймеры, `triggerLabel`/`triggerBadge`/`routineStatusSummary`
@@ -118,7 +118,7 @@
 - Обновлены вызовы в `TriggerBuilder.tsx`, `v2-routine-summary.tsx`,
   `routines/editor.tsx`; ключи в `en.ts`/`ru.ts`; `lint`/`tsc`/`build` ок.
 
-### Волна 6 — параллельные агенты: Trigger/Condition/Program/summary (коммит `53803b3`)
+### Волна 6 — параллельные агенты: Trigger/Condition/Program/summary (коммит `5b5395fc`)
 
 - Словарь разделён на `ui/lib/i18n/parts/{trigger,condition,program,summary}.ts`;
   `index.ts` собирает базовые `en.ts`/`ru.ts` и партиальные словари.
@@ -135,7 +135,7 @@
   `RoutineScriptDeclarations`, `RoutineExecutionPolicyEditor` (готов), а также
   каталог разделов `app/config/sections.ts`.
 
-### Волна 7 — параллельные агенты: блоки, скрипты, narrative (коммит `6709abf`)
+### Волна 7 — параллельные агенты: блоки, скрипты, narrative (коммит `842961e4`)
 
 - `BlockCallEditor.tsx` + `settings/FlowBlock.tsx` → `parts/blocks.ts`
   (`routines.blocks.*`).
@@ -149,7 +149,7 @@
   `v2-routine-summary`, `ValuePathPicker`.
 - После слияния `lint` / `tsc` / `build` проходят, `dist` пересобран.
 
-### Волна 8 — история, валидация и journey/policy (коммит `b7e23b9`)
+### Волна 8 — история, валидация и journey/policy (коммит `9a8f2827`)
 
 - `app/config/routine-history/page.tsx` + `references.tsx` + `lib/routineActivity.ts`
   → `parts/history.ts` (`routines.history.*`); канонические английские значения

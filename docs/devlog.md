@@ -652,7 +652,7 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Этап:** 3 (локализация)
 **Статус:** каркас готов, пилот переведён
 
-**Сделано (ветка `feat/ui-i18n` в `third_party/homectl`, локальный коммит `1800424`):**
+**Сделано (ветка `feat/ui-i18n` в `third_party/homectl`, локальный коммит `dd4d9ee1`):**
 - `ui/lib/i18n/en.ts` — английский словарь; `ui/lib/i18n/ru.ts` — русский с проверкой полноты ключей (`satisfies Record<keyof typeof en, string>`); `ui/lib/i18n/index.ts` — `translate`, fallback, интерполяция `{param}`, `localeOptions`.
 - `ui/hooks/i18n.ts` — `localeAtom` в localStorage (`homectl-locale`), `useI18n`, `useApplyLocale` (выставляет `html lang`).
 - `app/providers.tsx` — подключён `useApplyLocale`.
@@ -668,7 +668,7 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Этап:** 3 (локализация)
 **Статус:** 4 файла переведены, проверки зелёные
 
-**Сделано (ветка `feat/ui-i18n`, коммит `0be54fa`):**
+**Сделано (ветка `feat/ui-i18n`, коммит `4547baf2`):**
 - `ui/app/config/settings/page.tsx` — заголовок, табы Appearance/Behavior/Assistant/About, блок About.
 - `ui/ui/settings/PreferencesSection.tsx` — общие настройки, загрузка/ошибка, подсказка advanced.
 - `ui/ui/settings/EntitySaveBar.tsx` — вся панель сохранения, конфликты, диалог Review changes.
@@ -683,7 +683,7 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Этап:** 3 (локализация)
 **Статус:** 4 файла переведены, проверки зелёные
 
-**Сделано (ветка `feat/ui-i18n`, коммит `89020b5`):**
+**Сделано (ветка `feat/ui-i18n`, коммит `edd16498`):**
 - `ui/app/config/settings/AssistantSection.tsx` — провайдер/опции/валидация/подсказки API-ключа.
 - `ui/Navbar.tsx` — заголовки, хлебные крошки, полноэкранный режим, действия дашборда, Ask AI.
 - `ui/AppNavigation.tsx` — основная навигация, панель настроек, категории/статусы соединения; `primaryNavigationItems` переведены на `labelKey`.
@@ -777,7 +777,7 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 - `lib/routineActivity.ts` (`describeUnknownReason`, `explainEntry`, `outcome`, `summary`) получил опциональный `t` с английским fallback; вызовы обновлены в истории и `routines/editor.tsx`.
 - `lib/routineDraft.ts` (`stringifyConfig`, `validateRoutineDraft`) → `parts/draft.ts` (`routines.draft.*`), опциональный `t`; вызов в редакторе обновлён.
 - `lib/routineJourney.ts` + `lib/routinePolicy.ts` → `parts/journey.ts` (`routines.journey.*`, `routines.policyText.*`), опциональный `t` сохраняет английский вывод тестов.
-- `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран; коммит `b7e23b9` в `feat/ui-i18n`.
+- `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран; коммит `9a8f2827` в `feat/ui-i18n`.
 - Дальнейший перевод UI (каталог разделов, устройства, интеграции, сцены) отложен по просьбе пользователя.
 
 **Следующий шаг:**
