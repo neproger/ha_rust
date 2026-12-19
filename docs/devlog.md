@@ -15,7 +15,7 @@
 |------|------------|--------|
 | 0 | Подготовка окружения: Rust, git, структура проекта | готово |
 | 1 | Ядро умного дома: `rumqttd` + `home-automation-rs`, связка через локальный MQTT | готово |
-| 2 | Zigbee: `zigbee2mqtt-rs` + `ZigguratAdapter` + ESP32-C6 RCP | план |
+| 2 | Zigbee: `zigbee2mqtt-rs` + `ZigguratAdapter` + ESP32-C6 RCP | в работе (z2m-rs собран и подключён к `rumqttd`; аудит и дизайн адаптера готовы; ждём RCP-радио) |
 | 3 | Файловый архив (Lazy RAG, SQLite FTS5 + sqlite-vec) | план |
 | 4 | Голосовой контур и Android-приложение | план |
 | 5 | ИИ-агент, MCP, P2P-транспорт iroh | план |
@@ -113,6 +113,77 @@ cargo run -p home-automation-rs
 - Remote, `gh` и SSH-ключи на машине не найдены — push выполнить некуда; нужен URL удалённого репозитория и доступ.
 
 **Следующий шаг:** добавить remote (`git remote add origin <url>`), выполнить `git push -u origin master`, затем этап 2 (Zigbee/ESP32-C6).
+
+## 2026-12-19 — Запись 004. Установлен zigbee2mqtt-rs, проверено подключение к rumqttd
+
+**Этап:** 2
+**Статус:** в работе (нет Zigbee-адаптера)
+
+**Цель:** собрать `chr4/zigbee2mqtt-rs` и подключить его к встроенному брокеру `home-automation-rs`.
+
+**Сделано:**
+- Установлен Rust 1.100.1 через rustup (профиль minimal, `aarch64-unknown-linux-gnu`); PATH добавлен в `~/.bashrc` и `~/.profile`.
+- `chr4/zigbee2mqtt-rs` (main, коммит на 2026-12-12) склонирован в `~/zigbee2mqtt-rs`, собран `cargo build --release` → `target/release/zigbee2mqtt-rs` (2.1 МБ).
+- Конфиг: `data/zigbee2mqtt/configuration.yaml` (в `.gitignore`) — `mqtt.server: 127.0.0.1:1883`, `base_topic: zigbee2mqtt` (как ждёт `home-automation-rs`), `serial.port: /dev/ttyACM0`, `adapter: auto`, `permit_join: false`, `homeassistant: false`.
+- `home-automation-rs` собран в release.
+
+**Команды и результаты:**
+- Запуск ядра: `DB_PATH=data/home_automation.db ./target/release/home-automation-rs` (брокер `127.0.0.1:1883`, HTTP `127.0.0.1:8080`), `/health` → `{"status":"ok"}`.
+- Запуск z2m: `cd data/zigbee2mqtt && ~/zigbee2mqtt-rs/target/release/zigbee2mqtt-rs -c configuration.yaml`.
+- Лог z2m: `MQTT connected`, `MQTT subscribed`, `MQTT connected (base_topic=zigbee2mqtt)`; лог rumqttd: `incoming_connect{client_id="zigbee2mqtt-rs"}`, `subscribe{topic="zigbee2mqtt/#"}` — связка по MQTT работает.
+- Далее z2m падает: `Serial port error: No such file or directory` — на устройстве нет `/dev/ttyACM*` и `/dev/ttyUSB*`.
+
+**Проблемы и решения:**
+- `apt-get install rustc cargo` недоступен (нет root) → rustup в домашний каталог.
+- Расхождение с мастер-документом: актуальный `chr4/zigbee2mqtt-rs` — отдельный бинарник для Z-Stack (znp, CC2531/CC2652), без `ZigguratAdapter` и поддержки ESP32-C6/Ziggurat; интеграция в монолит и адаптер остаются задачей этапа 2.
+
+**Следующий шаг:**
+- Подключить Zigbee-координатор (Z-Stack USB-dongle по `/dev/ttyACM0`; при необходимости поправить `serial.port`/`adapter`), затем спарить устройства и проверить появление `zigbee2mqtt/bridge/devices` в `/api/sensors` и `/api/devices/switches`.
+
+## 2026-12-19 — Запись 005. Аудит стыковки Ziggurat и zigbee2mqtt-rs
+
+**Этап:** 2
+**Статус:** в работе (исследование)
+
+**Цель:** затянуть Ziggurat, сравнить протоколы и оценить, как срастить его с `zigbee2mqtt-rs`.
+
+**Сделано:**
+- Склонированы `zigpy/ziggurat` (`86662bd`) в `~/ziggurat` и референс `spinline/zhub` (`e523ec3`, хаб на Ziggurat с Z2M-топиками) в `~/zhub`.
+- Проведён аудит, результат: `docs/ziggurat-adapter-audit.md` — сравнение ZNP/Z-Stack и Spinel/OpenThread RCP, таблица маппинга `CoordinatorEvent`/`ZnpHandle` → `ZigbeeNotification`/`send_aps_*`, требования к NVRAM/персистентности, объём работ и риски.
+- Ключевые выводы: фактическая граница в z2m-rs — `src/coordinator/mod.rs` (трейта `Adapter` из мастер-документа нет); ZDO-запросы (ActiveEP/SimpleDesc/IEEE/NWK/Bind) придётся реализовать адаптеру поверх APS (образец — `zhub/src/zdo.rs`); нужна плата с OpenThread RCP (ESP32-C6), Z-Stack донгл не подойдёт; Ziggurat требует Rust ≥1.98 и git-зависимостей.
+
+**Следующий шаг:**
+- Реализовать абстракцию координатора в z2m-rs и модуль `coordinator/ziggurat` (radio + Nvram + маппинг событий + ZDO).
+
+## 2026-12-19 — Запись 006. Дизайн-документ адаптера Z2M ↔ Ziggurat
+
+**Этап:** 2
+**Статус:** в работе (проектирование)
+
+**Цель:** зафиксировать дизайн адаптера между `zigbee2mqtt-rs` и Ziggurat до начала кода.
+
+**Сделано:**
+- Создан `docs/z2m-ziggurat-adapter.md`: границы слоёв, трейт `Coordinator` и замена `ZnpHandle`, конфиг (`adapter: ziggurat`), модули `src/coordinator/ziggurat/*`, жизненный цикл стека и радио, маппинг событий/операций/ZDO, NVRAM-хранилище, надёжность, тестирование, этапы, открытые вопросы.
+- В `docs/rust server idea.md` (§3.1) уточнена точка врезки и добавлена ссылка на новый документ.
+
+**Следующий шаг:**
+- Этап 1 из дизайна: трейт `Coordinator` + бэкенд ZNP без изменения поведения, затем зависимости Ziggurat и модуль `coordinator/ziggurat`.
+
+## 2026-12-19 — Запись 007. Актуализация документации и первый push
+
+**Этап:** 0–2
+**Статус:** готово
+
+**Цель:** привести мастер-документ и devlog в соответствие с фактами (z2m-rs, Ziggurat, аудит, дизайн адаптера) и запушить репозиторий.
+
+**Сделано:**
+- Мастер-документ обновлён до v0.8: §3.1 переписан под реальные возможности `zigbee2mqtt-rs` (Z2M-мост с собственным ZCL-кодеком, без JS-конвертеров на ~3000 устройств), Ziggurat на хосте, требования к NVRAM/счётчикам кадров, статус отдельного бинарника на этапе разработки.
+- В таблице этапов devlog этап 2 переведён в «в работе».
+- Добавлены `docs/ziggurat-adapter-audit.md` и `docs/z2m-ziggurat-adapter.md`.
+- Изменения закоммичены и отправлены в `origin` (`git@github.com:neproger/ha_rust.git`).
+
+**Следующий шаг:**
+- Этап 1 дизайна адаптера: трейт `Coordinator` + бэкенд ZNP; затем зависимости Ziggurat и `coordinator/ziggurat`.
 
 ## Шаблон записи
 

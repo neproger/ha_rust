@@ -1,4 +1,4 @@
-# Мастер-документ: Домашний ИИ-хаб и Умный дом (v0.7)
+# Мастер-документ: Домашний ИИ-хаб и Умный дом (v0.8)
 
 > Единый источник правды по архитектуре. Новые детали вносятся в профильный раздел, устаревшие формулировки заменяются на месте — без дописывания в конец документа.
 > Хронология работ, статусы этапов и история решений — в `docs/devlog.md`.
@@ -47,25 +47,25 @@
 
 ### 3.1 Радиослой и Zigbee
 
-- **Радиомодем:** ESP32-C6 с прошивкой OpenThread RCP. Подключение к хосту строго проводное по USB-UART: протокол Spinel чувствителен к задержкам, Wi-Fi-связь с радиомодулем даёт таймауты и сбросы RCP.
-- **Zigbee-стек на хосте:** zigpy/ziggurat в том же процессе (нативный Rust API крейта `ziggurat`) через последовательный порт ESP32-C6. Шифрование AES-128, маршрутизация NWK, сборка APS, хранение ключей и таблицы сети на диске.
-- **База устройств и конвертеры:** `chr4/zigbee2mqtt-rs` — слой `devices` / herdsman и модель Exposes (~3000 устройств, парсинг ZCL на Rust и скриптах Rhai). Поддержка и развитие проекта — часть работы.
-- **Публикация в MQTT:** `zigbee2mqtt-rs` остаётся нетронутым сверху и публикует стандартные Z2M-топики (`zigbee2mqtt/bridge/devices`, `zigbee2mqtt/<friendly_name>`, команды в `zigbee2mqtt/<friendly_name>/set`) в локальный `rumqttd`.
-- **Адаптер `ZigguratAdapter`:** реализация трейта `zigbee2mqtt_rs::adapter::Adapter` в `src/adapter/ziggurat.rs` поверх нативного Rust API `ziggurat` в едином процессе, без JSON-RPC/WebSocket внутри сервера.
-  - Инициализация сети: `pan_id`, `extended_pan_id`, `channel`, `network_key`, снятие/восстановление бэкапа сети.
-  - Исходящие кадры: `send_unicast` (NWK-адрес, endpoint, `profile_id`, `cluster_id`, сырые байты ZCL/ZDO), `send_broadcast` / ZDO broadcast (например, `ZDO_IEEE_ADDR_REQ`).
-  - Управление сопряжением: `permit_join(duration_secs)`.
-  - Входящий поток: фоновая tokio-задача слушает APS-кадры от `ziggurat` и через асинхронный канал передаёт в herdsman сообщения (`src_nwk`, `src_endpoint`, `dst_endpoint`, `cluster_id`, `lqi`, `payload`) и события анонса устройств (`EndDeviceAnnceInd`).
-  - Исходящие команды: движок автоматизаций или ИИ-агент → herdsman → конвертер `devices` → сырые байты ZCL → `send_unicast` → очередь отправки `ziggurat`.
+- **Радиомодем:** ESP32-C6 с прошивкой OpenThread RCP (также поддерживаются EFR32MG24/MG21 и nRF52840). Подключение к хосту строго проводное по USB-UART: протокол Spinel чувствителен к задержкам, Wi-Fi-связь с радиомодулем даёт таймауты и сбросы RCP. Радио выполняет только 802.15.4 (TX/RX, ACK, CSMA).
+- **Zigbee-стек на хосте:** `zigpy/ziggurat` в том же процессе через нативный Rust API (`ziggurat-driver` + `ziggurat-phy-spinel`) поверх Spinel. На хосте — NWK-маршрутизация, APS, trust center, шифрование AES-128, joining и ZCL-стек; состояние сети (ключи, счётчики кадров, дети, адреса) хранится в NVRAM-хранилище на диске.
+- **Мост и оркестрация Z2M:** `chr4/zigbee2mqtt-rs` — Rust-мост, который ведёт реестр устройств (`database.db`), ZDO-интервью, собственный ZCL-кодек (набор поддерживаемых кластеров уже, чем у JS-конвертеров zigbee2mqtt), bind/reporting, публикует стандартные Z2M-топики (`zigbee2mqtt/bridge/devices`, `zigbee2mqtt/<friendly_name>`, команды в `zigbee2mqtt/<friendly_name>/set`) и Home Assistant discovery в локальный `rumqttd`. Сейчас использует ZNP-драйвер и прошивку Z-Stack, поэтому при переходе на Ziggurat требуется адаптер.
+- **Адаптер `ZigguratAdapter`:** детальный дизайн — в `docs/z2m-ziggurat-adapter.md`, аудит протоколов — в `docs/ziggurat-adapter-audit.md`. Фактическая точка врезки в `zigbee2mqtt-rs` — слой `src/coordinator/` (трейт `Coordinator` вместо конкретного `ZnpHandle`; отдельного трейта `Adapter` в upstream нет). Реализация поверх нативного Rust API `ziggurat` (`ziggurat-driver` + `ziggurat-phy-spinel`) в едином процессе, без JSON-RPC/WebSocket внутри сервера.
+  - Инициализация сети: `pan_id`, `extended_pan_id`, `channel`, `network_key`, `tx_power`; восстановление сети из NVRAM (15 обязательных записей `Persisted`: `DeviceType`, `Depth`, `PanId`, `ExtendedPanId`, `NwkAddress`, `IeeeAddress`, `NetworkKey`, `TcLinkKey`, `TrustCenterAddress`, `Channel`, `UpdateId`, `TxPower`, `Concentrator`, `ApsFrameCounter`, `NwkFrameCounter`).
+  - Исходящие кадры: `send_aps_unicast` (NWK-адрес, endpoint, `profile_id = 0x0104`, `cluster_id`, сырые байты ZCL/ZDO, `ApsAck`, `sleepy_destination`, `RouteDirective::StackDecides`) с подтверждением через `SendHandle::delivered()`; `send_aps_broadcast` для ZDO (например, `Mgmt_Permit_Joining_req` роутерам).
+  - Управление сопряжением: `permit_join(duration_secs)` → `ZigbeeStack::permit_joins(duration, true)` + broadcast `Mgmt_Permit_Joining_req`.
+  - Входящий поток: `ZigbeeNotification::ReceivedApsCommand` → `CoordinatorEvent::Message` (ZCL-байты без изменений); `DeviceJoined`/`DeviceLeft` и ZDO-ответы (`Active_EP_rsp`, `Simple_Desc_rsp`, `Bind_rsp`, `IEEE_addr_rsp`, `NWK_addr_rsp`) переводятся в соответствующие `CoordinatorEvent`; ZDO-запросы адаптер шлёт сам поверх APS (образец — `zhub/src/zdo.rs`).
+  - Исходящие команды: движок автоматизаций → MQTT → `bridge` и ZCL-кодек `zigbee2mqtt-rs` → `Coordinator::send_zcl` → `send_aps_unicast` → Ziggurat → Spinel → RCP.
 - **Инварианты стыковки:**
   - все IEEE-адреса внутри системы строго в нижнем регистре (`0xec1bbdfffeaa66db`);
-  - список эндпоинтов устройства при регистрации в herdsman всегда отсортирован по возрастанию: команды идут на первый эндпоинт с нужным кластером.
+  - список эндпоинтов устройства при регистрации всегда отсортирован по возрастанию: команды идут на первый эндпоинт с нужным кластером;
+  - счётчики кадров NVRAM (`NwkFrameCounter`, `ApsFrameCounter`) только монотонно растут и сохраняются durable до возврата `Nvram::commit`, иначе после рестарта стек отвергает кадры.
 - **Встроенный MQTT-брокер `rumqttd` — центральная шина периферии:** запускается фоновой задачей внутри процесса. К нему подключены:
   - `zigbee2mqtt-rs` (публикует Z2M-топики);
   - `home-automation-rs` (читает топики и отправляет команды без переделки своего MQTT-слоя);
   - панель ESP32-P4 и Wi-Fi датчики по локальному Wi-Fi;
   - внешние отладчики (например, MQTT Explorer) при разработке.
-- **Без внешних демонов:** Mosquitto, Node.js, Python и Docker не используются — `rumqttd` и `zigbee2mqtt-rs` являются Rust-крейтами внутри единого бинарника.
+- **Без внешних демонов:** целевое состояние — Mosquitto, Node.js, Python и Docker не используются, `rumqttd` и адаптированный `zigbee2mqtt-rs` собираются в единый бинарник. На этапе разработки `zigbee2mqtt-rs` собирается и запускается отдельным Rust-бинарником и подключается к `rumqttd` по `127.0.0.1:1883`.
 
 ### 3.2 Ядро умного дома (на базе scaraude/home-automation-rs)
 
