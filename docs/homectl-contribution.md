@@ -71,3 +71,15 @@
   `app/config/settings/BehaviorSection.tsx`.
 - Ключи добавлены одновременно в `en.ts` и `ru.ts`; `npm run lint`,
   `npm run tsc`, `npm run build` проходят. UI `dist` пересобран.
+
+### Волна 2 (коммит `89020b5`)
+
+- Переведены `app/config/settings/AssistantSection.tsx`, `ui/Navbar.tsx`,
+  `ui/AppNavigation.tsx`, `ui/BottomNavigation.tsx` (навигация, статусы,
+  подсказки, Assistant provider/options/validation).
+- `primaryNavigationItems` теперь хранит ключи (`labelKey`), а не готовые
+  английские строки.
+- Проверки `npm run lint` / `tsc` / `build` проходят; `dist` пересобран.
+- Осталось на потом: каталог `app/config/sections.ts` (названия/описания
+  разделов настроек), страницы комнат/устройств, интеграции, сцены/рутины,
+  ассистентская панель и т.д.
