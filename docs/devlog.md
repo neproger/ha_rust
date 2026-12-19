@@ -753,6 +753,20 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Осталось:**
 - `lib/routineNarrative.ts`, `lib/routineRuntimeText.ts` (нарративные предложения), `BlockCallEditor`, `RoutineScriptEditor`, `RoutineScriptDeclarations`, каталог разделов `app/config/sections.ts`.
 
+## 2026-12-20 — Запись 037. Перевод UI: волна 7 — блоки, скрипты и narrative
+
+**Этап:** 3 (локализация)
+**Статус:** 3 агента отработали, Routines почти полностью переведён
+
+**Сделано:**
+- `ui/BlockCallEditor.tsx` + `ui/settings/FlowBlock.tsx` — `parts/blocks.ts` (`routines.blocks.*`).
+- `ui/RoutineScriptEditor.tsx` + `ui/RoutineScriptDeclarations.tsx` — `parts/scripts.ts` (`routines.scripts.*`); Monaco-примеры, типы, идентификаторы не тронуты.
+- `ui/lib/routineNarrative.ts` + `ui/lib/routineRuntimeText.ts` — `parts/narrative.ts`; функции получили опциональный `t`, английский вывод по умолчанию сохранён; вызовы обновлены в `routine-runtime`, `AutomationPreviewResult`, `TriggerBuilder`, `v2-routine-summary`, `ValuePathPicker`.
+- После слияния: `npm run lint` (только старое warning), `npm run tsc`, `npm run build` — успешно; `dist` пересобран.
+
+**Осталось:**
+- Каталог разделов `app/config/sections.ts`, страницы устройств/интеграций/сцен и остальные разделы; `ReorderButtons` и прочие общие мелкие компоненты.
+
 ## Шаблон записи
 
 ```markdown

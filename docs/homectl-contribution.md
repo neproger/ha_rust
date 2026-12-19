@@ -134,3 +134,17 @@
   `lib/routineRuntimeText.ts`, `BlockCallEditor`, `RoutineScriptEditor`,
   `RoutineScriptDeclarations`, `RoutineExecutionPolicyEditor` (готов), а также
   каталог разделов `app/config/sections.ts`.
+
+### Волна 7 — параллельные агенты: блоки, скрипты, narrative (коммит `6709abf`)
+
+- `BlockCallEditor.tsx` + `settings/FlowBlock.tsx` → `parts/blocks.ts`
+  (`routines.blocks.*`).
+- `RoutineScriptEditor.tsx` + `RoutineScriptDeclarations.tsx` →
+  `parts/scripts.ts` (`routines.scripts.*`); код-примеры/типы/идентификаторы
+  оставлены как есть.
+- `lib/routineNarrative.ts` + `lib/routineRuntimeText.ts` → `parts/narrative.ts`
+  (`routines.narrative.*`, `routines.runtimeText.*`); функции получили
+  опциональный `t` с английским fallback, вызовы обновлены в
+  `routine-runtime`, `AutomationPreviewResult`, `TriggerBuilder`,
+  `v2-routine-summary`, `ValuePathPicker`.
+- После слияния `lint` / `tsc` / `build` проходят, `dist` пересобран.
