@@ -10,17 +10,16 @@ $HomectlDir = Join-Path $RepoRoot 'third_party\homectl'
 $HomectlExe = Join-Path $HomectlDir 'target\release\homectl-server.exe'
 $HomectlUi = Join-Path $HomectlDir 'ui\dist'
 $HomectlData = Join-Path $DataDir 'homectl'
-$MosquittoConf = Join-Path $PSScriptRoot 'mosquitto.conf'
-$MosquittoExe = 'C:\Program Files\mosquitto\mosquitto.exe'
+$BrokerExe = Join-Path $RepoRoot 'broker\target\release\mqtt-broker.exe'
 $Z2mExe = Join-Path $Z2mDir 'target\debug\z2m-rs.exe'
-$MosqLog = Join-Path $DataDir 'mosquitto.log'
-$MosqErr = Join-Path $DataDir 'mosquitto.err.log'
+$BrokerLog = Join-Path $DataDir 'mqtt-broker.log'
+$BrokerErr = Join-Path $DataDir 'mqtt-broker.err.log'
 $HomectlLog = Join-Path $DataDir 'homectl.log'
 $HomectlErr = Join-Path $DataDir 'homectl.err.log'
 $Z2mLog = Join-Path $DataDir 'z2m-rs.log'
 $Z2mErr = Join-Path $DataDir 'z2m-rs.err.log'
 
-if (-not (Test-Path $MosquittoExe)) { throw "Mosquitto not found: $MosquittoExe" }
+if (-not (Test-Path $BrokerExe)) { throw "mqtt-broker binary not found: $BrokerExe (run cargo build --release --manifest-path broker/Cargo.toml)" }
 if (-not (Test-Path $HomectlExe)) { throw "homectl binary not found: $HomectlExe (build third_party/homectl, see docs/homectl-local-fixes.md)" }
 if (-not (Test-Path (Join-Path $HomectlUi 'index.html'))) { throw "homectl UI not built: $HomectlUi (run npm run build in third_party/homectl/ui)" }
 if (-not (Test-Path $Z2mExe)) { throw "z2m-rs binary not found: $Z2mExe (build it in $Z2mDir)" }
@@ -45,17 +44,17 @@ function Test-Tcp([int]$Port) {
 }
 
 if (-not (Test-Tcp 1883)) {
-    Rotate-Log $MosqLog
-    Rotate-Log $MosqErr
-    $mosq = Start-Process -FilePath $MosquittoExe -ArgumentList @('-c', $MosquittoConf) `
-        -WorkingDirectory $DataDir -WindowStyle Hidden -RedirectStandardOutput $MosqLog -RedirectStandardError $MosqErr -PassThru
-    Write-Host "Started mosquitto (PID $($mosq.Id)), waiting for 127.0.0.1:1883..."
+    Rotate-Log $BrokerLog
+    Rotate-Log $BrokerErr
+    $broker = Start-Process -FilePath $BrokerExe -WorkingDirectory $DataDir -WindowStyle Hidden `
+        -RedirectStandardOutput $BrokerLog -RedirectStandardError $BrokerErr -PassThru
+    Write-Host "Started mqtt-broker (PID $($broker.Id)), waiting for 127.0.0.1:1883..."
     $ready = $false
     for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Milliseconds 300
         if (Test-Tcp 1883) { $ready = $true; break }
     }
-    if (-not $ready) { throw "mosquitto did not open 127.0.0.1:1883; see $MosqLog / $MosqErr" }
+    if (-not $ready) { throw "mqtt-broker did not open 127.0.0.1:1883; see $BrokerLog / $BrokerErr" }
 } else {
     Write-Host 'MQTT broker already listening on 127.0.0.1:1883.'
 }

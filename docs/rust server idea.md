@@ -40,7 +40,7 @@
 
 ### 2.5 Внешние клиенты
 
-- **Настенная панель ESP32-P4 (7"):** подключение по Wi-Fi к локальному MQTT (Mosquitto) / WebSocket.
+- **Настенная панель ESP32-P4 (7"):** подключение по Wi-Fi к локальному MQTT (`mqtt-broker`) / WebSocket.
 - **Личный смартфон / ТВ:** подключение из любой точки мира через P2P-туннель iroh.
 
 ## 3. Программная архитектура (единый монолит на Rust)
@@ -63,20 +63,20 @@
   - все IEEE-адреса внутри системы строго в нижнем регистре (`0xec1bbdfffeaa66db`);
   - список эндпоинтов устройства при регистрации всегда отсортирован по возрастанию: команды идут на первый эндпоинт с нужным кластером;
   - счётчики кадров NVRAM (`NwkFrameCounter`, `ApsFrameCounter`) только монотонно растут и сохраняются durable до возврата `Nvram::commit`, иначе после рестарта стек отвергает кадры.
-- **MQTT-брокер Mosquitto — локальная шина (127.0.0.1:1883):** запускается из `scripts/start-stack.ps1` с `scripts/mosquitto.conf` (только localhost, без persistence). К нему подключены:
+- **MQTT-брокер `mqtt-broker` (Rust, `rumqttd` 0.20.0) — локальная шина (127.0.0.1:1883):** отдельный минимальный крейт `broker/`, запускается из `scripts/start-stack.ps1` (только localhost, без persistence; адрес переопределяется `MQTT_LISTEN`). К нему подключены:
   - `z2m-rs` (публикует Z2M-топики);
   - `homectl` (читает топики и отправляет команды по стандартному Z2M-профилю);
   - панель ESP32-P4 и Wi-Fi датчики по локальному Wi-Fi;
   - внешние отладчики (например, MQTT Explorer) при разработке.
 - **Прошивка ESP32-C6:** собирается в `esp32/` (`esp32/build.ps1`) из `zigpy/ziggurat` (`86662bd`, `firmwares/esp32-c6`) + ESP-IDF v6.1: OpenThread RCP со встроенным Rust-стеком Ziggurat, связь с хостом по USB-Serial-JTAG. Прошито на ESP32-C6FH4 (COM3).
-- **Внешние компоненты:** Node.js, Python и Docker в рантайме не используются; установлены только Mosquitto (брокер), `homectl` (ядро/UI) и `z2m-rs` (Zigbee-мост). Старый `home-automation-rs` со встроенным `rumqttd` удалён из рабочей копии; при необходимости пример доступен в истории git (коммит `44d94da`).
+- **Компоненты рантайма:** три Rust-бинарника — `mqtt-broker` (`rumqttd`), `homectl` (ядро/UI), `z2m-rs` (Zigbee-мост); Node.js, Python, Docker и внешние брокеры не используются. Старый `home-automation-rs` удалён из рабочей копии; его исходники остаются в истории git (коммит `44d94da`) как пример.
 
 ### 3.2 Ядро умного дома — homectl
 
 - **Статус:** `FruitieX/homectl` v0.9.5 (`be3e052`) выбран основным ядром и UI; работает на `http://127.0.0.1:8080/`. Исходники в `third_party/homectl` (gitignored), release-бинарники `homectl-server` + `script-worker`, UI собран в `ui/dist`, данные в `data/homectl/homectl.db`. Локальные Windows-фиксы, сборка и настройка — `docs/homectl-local-fixes.md`.
 - **Интеграция через MQTT:** стандартные Z2M-топики (`zigbee2mqtt/bridge/devices`, `zigbee2mqtt/<ieee>`, `zigbee2mqtt/<ieee>/set`), `mode: "zigbee2mqtt"`, брокер `127.0.0.1:1883`. Для кнопок обязательны `sensor_value_fields: ["/action"]`, `sensor_value_mode: "first"`, иначе `action` не декодируется.
 - **Проверено:** кнопки Sonoff/Tuya как сенсоры с `action`; v2-рутины (`report` + условие + JS `api.actions.setPower` через Boa-воркер) с записью `dispatched` в `routine-history`; сохранение устройств/истории и отсутствие повторного срабатывания retained `action` после рестарта; холодный JS-вызов проходит в 200 мс бюджета в release-сборке.
-- **Запуск и эксплуатация:** `scripts/start-stack.ps1` поднимает Mosquitto → homectl → z2m-rs, `stop-stack.ps1` останавливает в обратном порядке, `status-stack.ps1` и `smoke-test.ps1` проверяют здоровье, процессы, MQTT-порт, UI и устройства.
+- **Запуск и эксплуатация:** `scripts/start-stack.ps1` поднимает `mqtt-broker` → homectl → z2m-rs, `stop-stack.ps1` останавливает в обратном порядке, `status-stack.ps1` и `smoke-test.ps1` проверяют здоровье, процессы, MQTT-порт, UI и устройства.
 - **Старый стек:** `home-automation-rs` и его встроенный брокер удалены из рабочей копии по решению от 2026-12-19 (см. запись 023 в `docs/devlog.md`); исходники остаются в истории git как пример.
 - **Модель устройств из `bridge/devices`:** при старте и изменениях бэкенд разбирает retained-список Z2M и заводит/обновляет устройства в SQLite (`Router` → router, EndDevice с expose `action` → `commander/button`, сенсоры по exposes); сообщения с `action` дополнительно определяют capability кнопки. Кнопки отдаются через `/api/devices/buttons` и показываются отдельными карточками с live-обновлением `last_seen`/батареи/LQI; переключатели — через `/api/devices/switches`.
 - **Шина событий:** типизированный `tokio::sync::broadcast`, объединяющий события от Zigbee/MQTT, таймеров и ИИ-агента.

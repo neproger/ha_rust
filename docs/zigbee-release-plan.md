@@ -1,7 +1,7 @@
 # План доведения Zigbee-среза до релизного состояния
 
 Статус на 2026-12-19: **MVP подтверждён на железе**. Рабочий срез:
-`ESP32-C6 RCP ↔ Ziggurat ↔ адаптер z2m-rs ↔ Mosquitto ↔ homectl`.
+`ESP32-C6 RCP ↔ Ziggurat ↔ адаптер z2m-rs ↔ mqtt-broker (rumqttd) ↔ homectl`.
 `home-automation-rs` и его встроенный брокер удалены 2026-12-19 (история в git).
 Ниже — что осталось до эксплуатационного состояния.
 
@@ -27,8 +27,8 @@
 
 Только стандартные Z2M-топики (`bridge/devices`, Exposes, `<device>/set`) и
 штатный MQTT-профиль homectl (`mode: "zigbee2mqtt"`). Своего HA-слоя и
-кастомного адаптера между z2m-rs и ядром нет. Брокер — локальный Mosquitto
-(`127.0.0.1:1883`, без persistence); ядро/UI — homectl на `127.0.0.1:8080`.
+кастомного адаптера между z2m-rs и ядром нет. Брокер — Rust-крейт `broker/`
+на `rumqttd` (`127.0.0.1:1883`, без persistence); ядро/UI — homectl на `127.0.0.1:8080`.
 
 ## Критерии релиза Zigbee-среза
 
@@ -50,7 +50,7 @@
 - [x] Мастер-документ, devlog, план релиза.
 
 ### R1. Запуск и эксплуатация — готово
-- [x] `scripts/start-stack.ps1` (Mosquitto → homectl → z2m-rs),
+- [x] `scripts/start-stack.ps1` (`mqtt-broker` → homectl → z2m-rs),
   `stop-stack.ps1`, `status-stack.ps1`, `smoke-test.ps1`.
 - [x] Проверены холодный старт и полный рестарт: z2m `Restored`, кнопки
   распознаны, homectl поднимает кэш `bridge/devices` и устройства, переспаривание
@@ -90,9 +90,9 @@
 - [x] `docs/z2m-rs-fork-changes.md` и `docs/homectl-local-fixes.md`.
 - [ ] Лицензии/upstream-патчи (z2m-rs GPL-3.0-only, homectl; патчи оформить
   при необходимости в форки).
-- [ ] Границы безопасности: Mosquitto слушает только `127.0.0.1:1883`;
+- [ ] Границы безопасности: `mqtt-broker` слушает только `127.0.0.1:1883`;
   homectl по умолчанию на `0.0.0.0:8080` — ограничить localhost/firewall при
-  необходимости.
+  необходимости; при выходе на LAN добавить auth/TLS брокеру.
 
 ## Ближайшие шаги
 

@@ -16,7 +16,7 @@ npm run build
 Pop-Location
 ```
 
-Брокер: **Mosquitto 2.1.4** (`winget install --id EclipseFoundation.Mosquitto -e`), бинарник `C:\Program Files\mosquitto\mosquitto.exe`. Скрипт `scripts/start-stack.ps1` запускает локальный процесс с `scripts/mosquitto.conf` на `127.0.0.1:1883` (только localhost, `persistence false`). Windows-служба Mosquitto может занимать `[::1]:1883`; локальный процесс слушает IPv4, это не конфликтует, а `stop-stack.ps1` останавливает только IPv4-процесс.
+Брокер: собственный минимальный Rust-крейт `broker/` поверх `rumqttd` 0.20.0 (`default-features = false`), release-бинарник `broker/target/release/mqtt-broker.exe` (~3,8 МБ). Слушает только `127.0.0.1:1883` (переопределяется `MQTT_LISTEN`), без persistence и внешних зависимостей. Сборка: `cargo build --release --manifest-path broker/Cargo.toml`. Внешний Mosquitto не используется и был удалён из системы.
 
 ## Правки в `third_party/homectl` для Windows
 
@@ -49,7 +49,7 @@ Pop-Location
 ## Запуск
 
 ```powershell
-.\scripts\start-stack.ps1   # Mosquitto -> homectl (8080) -> z2m-rs
+.\scripts\start-stack.ps1   # mqtt-broker -> homectl (8080) -> z2m-rs
 .\scripts\status-stack.ps1
 .\scripts\smoke-test.ps1
 .\scripts\stop-stack.ps1
@@ -65,4 +65,4 @@ DATABASE_URL        = sqlite://C:/Users/ASUS/ha_rust/data/homectl/homectl.db?mod
 
 UI: `http://127.0.0.1:8080/`; API: `/api/v1/devices`, `/api/v1/config/integrations`, `/api/v1/config/routines`, `/api/v1/config/routine-history`.
 
-В debug-сборке первый вызов JS-воркера может превысить 200 мс бюджета (воркер убивается и заменяется); в release-сборке холодный JS-вызов проходит сразу. Для ручной проверки MQTT под Windows PowerShell не передавайте JSON в `mosquitto_pub -m '...'` (кавычки срезаются); используйте `-l` со stdin или Python-клиент.
+В debug-сборке первый вызов JS-воркера может превысить 200 мс бюджета (воркер убивается и заменяется); в release-сборке холодный JS-вызов проходит сразу. Для ручной проверки MQTT под Windows PowerShell не передавайте JSON в native CLI через `-m '...'` (кавычки срезаются); используйте stdin или Python-клиент.

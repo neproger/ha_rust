@@ -22,8 +22,7 @@ foreach ($name in @('z2m-rs', 'homectl-server', 'script-worker')) {
     }
 }
 
-# Only stop the local IPv4 broker started by start-stack.ps1; a Windows
-# Mosquitto service may hold the IPv6-only socket.
+# Only stop the local IPv4 broker started by start-stack.ps1.
 $brokers = Get-NetTCPConnection -LocalPort 1883 -State Listen -ErrorAction SilentlyContinue |
     Where-Object { $_.LocalAddress -in @('127.0.0.1', '0.0.0.0') }
 if ($brokers) {

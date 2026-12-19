@@ -539,6 +539,28 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - R3: поддержка ESP32-C6 display (кластеры/атрибуты, внешний конвертер z2m, отображение в homectl).
 
+## 2026-12-19 — Запись 024. Возврат к Rust-брокеру: отдельный `mqtt-broker` на rumqttd, Mosquitto удалён
+
+**Этап:** 3 (уточнение выбора брокера)
+**Статус:** готово; стек `mqtt-broker (rumqttd) → homectl → z2m-rs`
+
+**Цель:** убрать внешний C-брокер Mosquitto и вернуться к Rust-брокеру, но не восстанавливать старый `home-automation-rs`.
+
+**Сделано:**
+- Добавлен минимальный отдельный крейт `broker/` (`mqtt-broker.exe`, ~3,8 МБ, release): `rumqttd = { version = "0.20.0", default-features = false }`, конфиг как у прежнего встроенного брокера (TCP v4, `127.0.0.1:1883`, `MQTT_LISTEN` для переопределения, max payload 1 МиБ, без TLS/auth/persistence).
+- `scripts/start-stack.ps1` теперь запускает `broker/target/release/mqtt-broker.exe` вместо Mosquitto; `stop-stack.ps1` останавливает локальный IPv4-процесс на `1883`; `scripts/mosquitto.conf` удалён.
+- Mosquitto удалён из системы (`winget uninstall --id EclipseFoundation.Mosquitto -e --silent`), служба и `[::1]:1883` больше не висят.
+- Проверены полный `stop-stack.ps1 → start-stack.ps1`, `smoke-test.ps1` (7/7 PASS), `bridge_devices: "live"`, обе кнопки; синтетический `action: "single"` через Python-MQTT-клиент обновил устройство в homectl.
+- Доки обновлены: `rust server idea.md`, `homectl-local-fixes.md`, `zigbee-release-plan.md`.
+
+**Замечание по выбору брокера:**
+- rumqttd — Rust, memory-safe, компактный и быстрый; для домашнего масштаба разница в производительности с Mosquitto незаметна.
+- Mosquitto (C) зрелее и богаче по security-фичам (ACL, TLS, bridges, плагины), но для локального `127.0.0.1:1883` без внешнего доступа его преимущества не критичны.
+- Текущая безопасность `mqtt-broker`: только loopback, без внешних подключений. При выходе на LAN (панель ESP32-P4, датчики) нужно добавить auth/TLS или оставить брокер за localhost-прокси.
+
+**Следующий шаг:**
+- R3: поддержка ESP32-C6 display.
+
 ## Шаблон записи
 
 ```markdown
