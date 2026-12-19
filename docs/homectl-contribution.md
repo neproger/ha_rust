@@ -1,0 +1,49 @@
+# homectl: правила репозитория, upstream изменений и перевод UI
+
+Краткая выжимка по `FruitieX/homectl` (локальный клон `third_party/homectl`, база `be3e052`, v0.9.5). Используется как памятка перед отправкой наших правок и отдельной задачей перевода интерфейса.
+
+## Правила репозитория
+
+- Лицензия: **MIT** (`LICENSE`), отдельного `CONTRIBUTING.md`, PR-шаблона, DCO/CLA в клоне не найдено.
+- Структура: `server/` — Rust (edition 2021, warp, tokio, SeaORM/SQLite/PostgreSQL, rumqttc, ts-rs); `ui/` — Vite + React Router, TypeScript, TailwindCSS 4, jotai, daisyui; пакетный менеджер UI — **pnpm**.
+- Ветка: по README — feature branch, затем PR. Основная ветка `main`.
+- `README.md` → Contributing:
+  1. создать feature branch;
+  2. `cargo test` в `server/`;
+  3. при изменениях PostgreSQL persistence/reconnect — `cargo test -p homectl-server --test postgres_runtime -- --test-threads=1` из `server/`;
+  4. UI должен собираться (`pnpm build` / `npm run build`);
+  5. **conventional commit messages**.
+- CI (`server-ci.yml` + `ui-ci.yml`) реально проверяет:
+  - conventional commits на PR (`webiny/action-conventional-commits`);
+  - server: `cargo check`, `cargo test --all --locked -- --test-threads=1` (Ubuntu, hurl-сценарии, Postgres testcontainers), `cargo fmt --all -- --check`, `cargo clippy -- -D warnings`;
+  - UI: `pnpm install --frozen-lockfile`, `pnpm lint` (oxlint), `pnpm tsc --pretty false`, `pnpm test`, `pnpm build`, `pnpm test:browser` (desktop + phone Chromium smoke; в CI Node 26 и pnpm 12.29.0);
+  - auth e2e при изменениях аутентификации.
+- `AGENTS.md` (важные ограничения для правок):
+  - conventional commits; Rust — rustfmt + clippy; UI — Prettier + линтер; единый `.editorconfig`;
+  - runtime-конфигурация хранится в БД, новые пользовательские настройки не добавлять в `Settings.toml`;
+  - состояние меняется через state actor (`StateHandle`), чтение — через `SnapshotHandle`;
+  - при изменении Rust-типов обновлять ts-rs bindings в `ui/bindings/`;
+  - для изменений живых автоматизаций предусмотрен `homectl config test --server` (к нашему UI-переводу не относится).
+- Локальный клон мелкий: видимая история содержит только `be3e052 fix(deps): update dependency @hookform/resolvers to v7.0.21 (#1183)`, поэтому стиль коммитов подтверждается README/AGENTS/CI и примером Renovate (`fix(deps): ...`).
+
+## Наши локальные правки в homectl (пока не upstream)
+
+В `third_party/homectl` (gitignored) сейчас изменены 3 файла:
+
+1. `server/src/main.rs` — `#[cfg(unix)]` для SIGTERM; запуск сервера в потоке со стеком 8 МиБ (Windows + рекурсивный Boa-парсер).
+2. `server/src/bin/script-worker.rs` — воркер в потоке со стеком 8 МиБ (иначе stack overflow на Windows).
+3. `server/src/integrations/mqtt/zigbee2mqtt.rs` — смешанные устройства (свет + action): `sensor_value_fields` не перебивает controllable-состояние, live `action` создаёт отдельный сенсор `<ieee>-action`.
+
+Незакоммиченный `ui/package-lock.json` появился от локального `npm install`; для upstream использовать `pnpm` и не включать его в PR.
+
+Чтобы отправить правки в upstream, нужен отдельный форк/ветка от `be3e052` (не тащить весь `third_party`), каждый логический блок отдельным PR:
+- Windows-фиксы (SIGTERM + стеки) — с проверкой `cargo fmt/clippy/test`;
+- разделение mixed light+action в Zigbee2MQTT — с unit-тестом;
+- перевод UI — отдельным PR после согласования подхода (см. ниже).
+
+## Перевод UI на русский — намерение
+
+- Сейчас встроенной локализации нет: строки интерфейса захардкожены по-английски в `ui/` (сотни TS/TSX-файлов), i18n-библиотека/словари отсутствуют.
+- Автоперевод браузера ломает React-страницу (меняет DOM под приложением) — не используем.
+- Планируется отдельная задача: добавить аккуратную локализацию (английский по умолчанию + русский locale), переводить в первую очередь настройки/формы/подсказки, не ломая React и существующие тесты/браузерные smoke-сценарии; форматирование дат/чисел через `Intl`.
+- Пока перевод не начинаем; сначала фиксируем правила и готовим upstream-совместимые патчи.
