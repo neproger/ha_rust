@@ -23,7 +23,11 @@ if (-not (Test-Path $BrokerExe)) { throw "mqtt-broker binary not found: $BrokerE
 if (-not (Test-Path $HomectlExe)) { throw "homectl binary not found: $HomectlExe (build third_party/homectl, see docs/homectl-local-fixes.md)" }
 if (-not (Test-Path (Join-Path $HomectlUi 'index.html'))) { throw "homectl UI not built: $HomectlUi (run npm run build in third_party/homectl/ui)" }
 if (-not (Test-Path $Z2mExe)) { throw "z2m-rs binary not found: $Z2mExe (build it in $Z2mDir)" }
-New-Item -ItemType Directory -Force -Path $DataDir, $ZigbeeData, $HomectlData | Out-Null
+New-Item -ItemType Directory -Force -Path $DataDir, $ZigbeeData, $HomectlData, (Join-Path $ZigbeeData 'external_converters') | Out-Null
+$ConverterSrc = Join-Path $RepoRoot 'zigbee\esp32c6-display.js'
+if (Test-Path $ConverterSrc) {
+    Copy-Item -Force $ConverterSrc (Join-Path $ZigbeeData 'external_converters\esp32c6-display.js')
+}
 
 function Rotate-Log([string]$Path) {
     if (Test-Path $Path) {

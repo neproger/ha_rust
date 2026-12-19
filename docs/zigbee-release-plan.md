@@ -68,10 +68,18 @@
 - [ ] Финально проверить физическое нажатие обеих кнопок в homectl (ранее
   проверено на старом бэкенде и синтетическим MQTT-publish).
 
-### R3. Дисплей ESP32C6-DISPLAY — следующий шаг
-- [ ] Определить, какие кластеры/атрибуты дисплей реально публикует.
-- [ ] Внешний конвертер z2m (или документировать отсутствие телеметрии).
-- [ ] Проверить отображение/телеметрию в homectl.
+### R3. Дисплей ESP32C6-DISPLAY — подключён, температура пока в raw
+- [x] Кластеры/эндпоинты: EP1 On/Off switch client (BOOT → toggle), EP2 Color
+  Dimmable Light (WS2812), EP3 Temperature Measurement (температура чипа).
+- [x] Внешний конвертер `zigbee/esp32c6-display.js` (копируется в
+  `data/zigbee2mqtt/external_converters/` при старте): light + temperature +
+  action (`on/off/toggle`), bind EP2/EP3 при configure.
+- [x] Дисплей виден в homectl как светильник, управление state/brightness/color
+  работает; `action` приходит отдельным сенсором `<ieee>-action`; температура
+  приходит в `raw` (отдельным сенсором в UI пока не выведена).
+- [ ] Вывести температуру дисплея отдельным сенсором в homectl (сейчас только raw).
+- [ ] Убрать периодические ошибки readback `lightingColorCtrl.read`
+  (UNSUPPORTED_ATTRIBUTE) в z2m при polling homectl.
 
 ### R4. Сеть и персистентность — в работе
 - [x] Адаптер отвечает на self-ZDO `Mgmt_Lqi_Req` (0x0031) и `Mgmt_Rtg_Req`

@@ -561,6 +561,25 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 **Следующий шаг:**
 - R3: поддержка ESP32-C6 display.
 
+## 2026-12-19 — Запись 025. ESP32C6-DISPLAY подключён; friendly_name и action-кнопка
+
+**Этап:** 2 (Zigbee-срез)
+**Статус:** дисплей работает как светильник + кнопка; температура пока в raw
+
+**Сделано:**
+- Найден и добавлен внешний конвертер `zigbee/esp32c6-display.js` (при старте копируется в `data/zigbee2mqtt/external_converters/`): EP2 — Color Dimmable Light (brightness, hs/xy, color_temp 100–500 mired), EP3 — температура, EP1 — `command_on/off/toggle` → `action {on,off,toggle}`; bind EP2/EP3 в `configure`. В `configuration.yaml` включён `advanced.enable_external_js: true`.
+- Устройство подключено после открытия permit join (`Ziggurat join` router), z2m `Successfully configured`; homectl видит светильник, состояние/brightness/цвета работают, физическое нажатие BOOT создаёт `action: toggle`.
+- В homectl локально поправлен `zigbee2mqtt.rs`: смешанное устройство (root-light + action) больше не превращается в сенсор; action публикуется отдельным сенсорным устройством `<ieee>-action` с именем `<friendly_name> action`.
+- Имена устройств: z2m-rs корректно передаёт `friendly_name`, но в `data/zigbee2mqtt/configuration.yaml` там были IEEE-адреса. Через MQTT `bridge/request/device/rename` переименованы: `Кнопка Sonoff`, `Кнопка Tuya`, `Дисплей ESP32-C6`; `configuration.yaml` и `bridge/devices` обновлены. В homectl имена существующих записей в `data/homectl/homectl.db` также обновлены (homectl не переименовывает уже созданный controllable-девайс при смене friendly_name).
+- Проверено: `/api/v1/devices` отдаёт корректные UTF-8 имена и action-устройство; smoke 7/7 PASS.
+
+**Замечания:**
+- `homectl` при polling периодически получает ошибки `UNSUPPORTED_ATTRIBUTE` на `lightingColorCtrl.read` для дисплея — на управление не влияет, стоит убрать отдельно.
+- Температура дисплея приходит в `raw` (`temperature`), но в UI отдельным сенсором пока не выводится.
+
+**Следующий шаг:**
+- Температура отдельным сенсором в homectl, чистка polling-ошибок, затем ESP32-P4/дисплейные сценарии.
+
 ## Шаблон записи
 
 ```markdown
