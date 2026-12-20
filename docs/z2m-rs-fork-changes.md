@@ -43,6 +43,28 @@
   modelId`).
 - `crates/z2m-rs/tests/model.rs` — тест автоимени и уникальности.
 
+## Локальный патч Ziggurat
+
+- `Cargo.toml` (workspace): `[patch."https://github.com/zigpy/ziggurat.git"]` указывает
+  `ziggurat-driver`, `ziggurat-phy`, `ziggurat-phy-spinel` на локальный клон
+  `../ha_rust/esp32/ziggurat/crates/...` (клон `ziggy/ziggurat` `86662bd`, gitignored).
+  Изменения в клоне:
+  - `ziggurat-zigbee/src/nwk/neighbors.rs` — `note_router_sender` (сосед из
+    аутентифицированного route request по LQI), `restore_neighbor` (восстановление
+    роутера-соседа из NVRAM).
+  - `ziggurat-zigbee/src/nwk/routing.rs` — `active_route`; `invalidate_via`
+    возвращает затронутые destinations.
+  - `ziggurat-driver/src/zigbee_stack/{route.rs,nwk.rs,neighbor.rs,indirect.rs}` —
+    ответ на route request от ещё не известного роутера; персистентность `Route`
+    и `Neighbor` (mark_dirty при изменениях/инвалидации).
+  - `ziggurat-driver/src/zigbee_stack/persist.rs`, `nvram.rs`, `virtual_nvram.rs` —
+    `Persisted::Neighbor`, `PersistedKey::Neighbor`, `PersistedKey::Route`.
+  - `ziggurat-driver/src/zigbee_stack.rs` — стартовый link status отправляется
+    непустым, если соседи восстановлены из NVRAM.
+- `crates/zigbee-apiarist/src/adapter/ziggurat/{runtime_adapter.rs,nvram.rs}` —
+  координатор создаётся/переводится в `Concentrator: true`; JSON-сериализация
+  `Persisted::Neighbor`.
+
 ## Данные/конфиг (gitignored)
 - `C:\Users\ASUS\ha_rust\data\zigbee2mqtt\configuration.yaml` — `adapter: ziggurat`,
   COM3, сеть pan 6754/channel 11.

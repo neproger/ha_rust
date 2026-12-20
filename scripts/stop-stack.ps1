@@ -12,8 +12,8 @@ function Stop-Pid([int]$ProcessId) {
     }
 }
 
-# Stop in reverse dependency order: Zigbee bridge, UI/core, local MQTT broker.
-foreach ($name in @('z2m-rs', 'homectl-server', 'script-worker')) {
+# Stop in reverse dependency order: Zigbee bridge, UI/core, Telegraf/InfluxDB, local MQTT broker.
+foreach ($name in @('z2m-rs', 'homectl-server', 'script-worker', 'telegraf', 'influxd')) {
     $processes = Get-Process -Name $name -ErrorAction SilentlyContinue
     if ($processes) {
         $processes | ForEach-Object { Stop-Pid $_.Id }

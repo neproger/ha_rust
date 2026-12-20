@@ -876,6 +876,60 @@ Z2M_CONVERTER_FETCH=file Z2M_CONVERTER_ALLOW_NETWORK=0 \
 - В проекте остались только отслеживаемые файлы (`broker/`, `docs/`, `scripts/`, `esp32/{README.md,build.ps1}`, `zigbee/esp32c6-display.js`, `.gitignore`) и локальные runtime-данные `data/` (БД homectl + конфиг/сеть Zigbee2MQTT).
 - Для повторного запуска стека потребуется заново склонировать `homectl`/`ziggurat`, скачать зависимости и собрать бинарники по инструкциям в `docs/homectl-local-fixes.md` и `esp32/README.md`.
 
+## 2026-12-20 — Запись 044. Каноничная лампа ESP32-C6, кнопка single/double, фикс route discovery
+
+**Этап:** 2 (Zigbee/ESP32-C6)
+**Статус:** готово, прошито и проверено на живом стеке
+
+**Сделано:**
+- Прошивка `esp32-c6_display_device` переработана:
+  - EP2 (Color Dimmable Light): добавлены `CurrentHue`, `CurrentSaturation`, `EnhancedCurrentHue`, `ColorTemperatureMireds`; обрабатываются `MoveToColor`, `MoveToColorTemperature`, `MoveToHue`, `MoveToSaturation`, `MoveToHueAndSaturation`, enhanced-команды; ColorMode/EnhancedColorMode обновляются вместе; reporting OnOff/Level переведён с `max=1` (спам раз в секунду) на `max=3600`.
+  - Кнопка: различает single/double click (окно 300 мс); single → `genOnOff Toggle`, double → `On`, как SONOFF/eWeLink; long press 5 с остаётся factory reset.
+  - Прошивка собрана (`idf.py build`) и прошита на COM4 через OpenOCD/встроенный USB-JTAG (esptool не смог подключиться по COM4).
+- Внешний конвертер `zigbee/esp32c6-display.js`: endpoint `temp` переименован в `temperature` (устранён конфликт суффикса с `color_temp`); добавлен `meta.supportsHueAndSaturation: true`; `action` = `single`/`double`.
+- Исправлен route discovery timeout после рестарта z2m-rs: координатор терял таблицу соседей/маршрутов, роутер (eZbee) не отвечал на route request без известного cost. В локальном Ziggurat (патч в `z2m-rs/Cargo.toml`, детали в `docs/z2m-rs-fork-changes.md`):
+  - изучение роутера-соседа из аутентифицированного route request (LQI + source EUI64) и ответ на него;
+  - персистентность `Route` и `Neighbor` в NVRAM (`ziggurat-network.json`);
+  - начальный link status отправляется с восстановленными соседями;
+  - координатор работает как concentrator (`Concentrator: true`).
+- Проверено на живом стеке: после рестарта z2m-rs команды на дисплей идут сразу, без `route discovery timed out`; readback цвета читает все атрибуты без `UNSUPPORTED_ATTRIBUTE`; `color_temp`, XY, HS, brightness, on/off применяются. `smoke-test.ps1` 7/7 PASS.
+- Причина «виджет температуры не подхватывается»: в homectl `indoor_climate`/`sensors` берут данные из `/api/influxdb/temp-sensors`, который возвращает `{"error":"InfluxDB URL or token not configured"}`. Сенсор в `/api/v1/devices` есть (`readings.temperature`), это не прошивка/адаптер.
+
+**Следующий шаг:**
+- Проверить физические нажатия BOOT (single/double) в homectl; при необходимости настроить источник истории для виджета температуры.
+
+## 2026-12-20 — Запись 045. Штатный источник истории homectl: InfluxDB + Telegraf
+
+**Этап:** 2 (эксплуатация/наблюдаемость)
+**Статус:** готово, виджет температуры обеспечен данными
+
+**Сделано:**
+- Установлены через winget: `InfluxData.InfluxDB.OSS` 2.7.12, `InfluxData.InfluxDB.CLI` 2.7.5, `InfluxData.Telegraf` 1.36.3.
+- InfluxDB запускается локально (`127.0.0.1:8086`), данные в `data/influxdb/`, при первом старте создаются org `influxdata`, bucket `home` и токен (хранится в `data/influxdb/token.txt`).
+- `scripts/telegraf.conf`: MQTT `zigbee2mqtt/+` → Starlark-маппинг friendly_name в homectl `device_id` (`0x9888e0fffe6c1554-temperature`), поля `temperature`/`humidity` → `tempc`/`hum`, теги `device_id`/`integration_id`, запись в InfluxDB bucket `home` measurement `mqtt_consumer`.
+- `scripts/start-stack.ps1` поднимает `mqtt-broker → influxdb → telegraf → homectl (INFLUX_URL/INFLUX_TOKEN) → z2m-rs`; `stop-stack.ps1` и `status-stack.ps1` дополнены; `smoke-test.ps1` проверяет порт 8086 и процесс telegraf.
+- В homectl заведён `sensor_catalog`: датчик `0x9888e0fffe6c1554-temperature` с именем «Дисплей ESP32-C6 temperature», группа `indoor`.
+- Проверено: `/api/influxdb/temp-sensors` возвращает точки `tempc` по дисплею (`51.6`, `52.6`); `/api/v1/config/widget-sources` показывает `influxdb` из env; `smoke-test.ps1` проходит.
+
+**Следующий шаг:**
+- Добавить/проверить виджет Indoor climate в UI и выбрать датчик. При добавлении новых датчиков температуры/влажности дописать тему в `TOPICS` в `scripts/telegraf.conf` и запись в `sensor_catalog`.
+
+## 2026-12-20 — Запись 046. Виджет температуры: текущее значение вместо среднего
+
+**Этап:** 2 (UI/история)
+**Статус:** готово, проверено на API
+
+**Проблема:**
+- Виджет `sensors` показывал среднее по окну (`~51.97 °C`) вместо текущего значения (`52.6 °C`): Flux-запрос в `temp_sensors.rs` использовал `aggregateWindow(every: window, fn: mean, ...)`, а виджет берёт последнюю точку как `latest_temp`. Штатной настройки функции агрегации у виджета нет — только range/window.
+
+**Сделано:**
+- В локальном homectl (`server/src/api/widgets/temp_sensors.rs`) `aggregateWindow` переключён на `fn: last`, `yield(name: "last")`.
+- Пересобран release `homectl-server`, стек перезапущен.
+- Проверено: `/api/influxdb/temp-sensors?device_ids=0x9888e0fffe6c1554-temperature&range=-24h&window=10m` отдаёт последние реальные значения (`51.6`, `53.6`) вместо средних; `smoke-test.ps1` — 9/9 PASS.
+
+**Следующий шаг:**
+- При желании разделить график (среднее) и текущее значение (live state/`last`) в UI.
+
 ## Шаблон записи
 
 ```markdown

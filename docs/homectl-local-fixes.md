@@ -41,6 +41,21 @@ Pop-Location
 
    Примечание: homectl не обновляет имя уже существующего controllable-устройства при смене `friendly_name` в z2m; после переименования в z2m нужно обновить имя в `data/homectl/homectl.db` (таблица `devices`) или пересоздать устройство.
 
+5. `server/src/api/widgets/temp_sensors.rs` — виджеты истории показывают текущее значение, а не среднее по окну: в Flux-запросе `aggregateWindow` использует `fn: last` (yield `last`) вместо `fn: mean`; последняя точка окна — последнее реальное измерение. Штатной настройки функции агрегации у виджета нет (есть только range/window).
+
+## История виджетов: InfluxDB + Telegraf
+
+Штатный контур homectl для дашборд-виджетов истории (`sensors`, `indoor_climate`, `weather`):
+
+```text
+MQTT zigbee2mqtt/+ -> Telegraf (scripts/telegraf.conf) -> InfluxDB OSS (127.0.0.1:8086, org influxdata, bucket home) -> homectl /api/influxdb/temp-sensors
+```
+
+- Установка (Windows, winget): `winget install InfluxData.InfluxDB.OSS InfluxData.InfluxDB.CLI InfluxData.Telegraf` (версии 2.7.12 / 2.7.5 / 1.36.3).
+- `scripts/start-stack.ps1` сам находит `influxd.exe`, `influx.exe`, `telegraf.exe` (PATH или `%LOCALAPPDATA%\Microsoft\WinGet\Packages`), запускает InfluxDB с данными в `data/influxdb/` (bolt, engine, token в `data/influxdb/token.txt`), при первом старте создаёт org `influxdata` / bucket `home` / токен, запускает Telegraf с `scripts/telegraf.conf` и передаёт `INFLUX_URL`/`INFLUX_TOKEN` в homectl.
+- `scripts/telegraf.conf`: `inputs.mqtt_consumer` на `zigbee2mqtt/+` + `processors.starlark`, который маппит friendly_name темы в homectl `device_id` и переименовывает `temperature`/`humidity` в `tempc`/`hum` для `outputs.influxdb_v2`. При добавлении новых датчиков температуры/влажности дописать тему в `TOPICS` и `sensor_catalog` homectl (UI → Sensors, или `PUT /api/v1/config/sensors/catalog`).
+- Альтернатива upstream — TimescaleDB (`TSDB_URL` на PostgreSQL с таблицами Telegraf `mqtt_consumer`/`nordpool_price`); в этом стеке не используется.
+
 ## Обязательная настройка MQTT-интеграции
 
 При создании интеграции `plugin: "mqtt"` в `config` кроме `mode: "zigbee2mqtt"`, `host`, `port`, `zigbee2mqtt_base_topic` нужно указать:
@@ -57,7 +72,7 @@ Pop-Location
 ## Запуск
 
 ```powershell
-.\scripts\start-stack.ps1   # mqtt-broker -> homectl (8080) -> z2m-rs
+.\scripts\start-stack.ps1   # mqtt-broker -> influxdb -> telegraf -> homectl (8080) -> z2m-rs
 .\scripts\status-stack.ps1
 .\scripts\smoke-test.ps1
 .\scripts\stop-stack.ps1
@@ -69,6 +84,8 @@ Pop-Location
 HOMECTL_UI_DIST_DIR = <repo>\third_party\homectl\ui\dist
 PORT                = 8080
 DATABASE_URL        = sqlite://C:/Users/ASUS/ha_rust/data/homectl/homectl.db?mode=rwc
+INFLUX_URL          = http://127.0.0.1:8086
+INFLUX_TOKEN        = <токен из data/influxdb/token.txt>
 ```
 
 UI: `http://127.0.0.1:8080/`; API: `/api/v1/devices`, `/api/v1/config/integrations`, `/api/v1/config/routines`, `/api/v1/config/routine-history`.

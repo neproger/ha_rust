@@ -9,7 +9,14 @@ if ($broker) {
     Write-Host 'mqtt broker: stopped'
 }
 
-foreach ($name in @('homectl-server', 'z2m-rs')) {
+$influx = Get-NetTCPConnection -LocalPort 8086 -State Listen -ErrorAction SilentlyContinue
+if ($influx) {
+    Write-Host "influxdb: listening on 127.0.0.1:8086 (PID $(($influx | ForEach-Object OwningProcess) -join ', '))"
+} else {
+    Write-Host 'influxdb: stopped'
+}
+
+foreach ($name in @('homectl-server', 'z2m-rs', 'telegraf')) {
     $processes = Get-Process -Name $name -ErrorAction SilentlyContinue
     if ($processes) {
         Write-Host "${name}: running (PID $(($processes | ForEach-Object Id) -join ', '))"
